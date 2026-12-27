@@ -1,0 +1,712 @@
+import "./style.css";
+import * as T from "three";
+import {
+  Dices,
+  ChevronLeft,
+  ChevronRight,
+  ArrowRight,
+  Scissors,
+  Smile,
+  PersonStanding,
+  Shirt,
+  Glasses,
+  Check,
+  Volume2,
+  VolumeX,
+  ZoomIn,
+  ZoomOut,
+  Settings2,
+  X,
+  Pause,
+  Play,
+  Smartphone,
+  MapPin,
+  CircleUserRound,
+  Sun,
+  RotateCcw,
+  Wallet,
+  NotebookText,
+} from "lucide";
+import { avatar, skin, dyes, colors, box } from "./model.js";
+import { lights, town, move } from "./world.js";
+import { fresh, tick, act, places, age } from "./sim.js";
+import { openSave, save } from "./save.js";
+const $ = (s) => document.querySelector(s),
+  main = $("main"),
+  dlg = $("dialog"),
+  canvas = $("canvas");
+const icon = (i, w = 22) =>
+  '<svg width="' +
+  w +
+  '" height="' +
+  w +
+  '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">' +
+  i
+    .map(
+      ([t, a]) =>
+        "<" +
+        t +
+        " " +
+        Object.entries(a)
+          .map(([k, v]) => k + '="' + v + '"')
+          .join(" ") +
+        "/>",
+    )
+    .join("") +
+  "</svg>";
+let timer,
+  audio,
+  sound = true;
+function notice(s) {
+  $("#notice").textContent = s;
+  clearTimeout(timer);
+  timer = setTimeout(() => ($("#notice").textContent = ""), 2800);
+}
+function clickTone() {
+  if (!sound) return;
+  audio ??= new AudioContext();
+  let osc = audio.createOscillator(),
+    gain = audio.createGain(),
+    t = audio.currentTime;
+  osc.frequency.value = 550;
+  osc.frequency.exponentialRampToValueAtTime(840, t + 0.085);
+  gain.gain.value = 0.045;
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+  osc.connect(gain).connect(audio.destination);
+  osc.start();
+  osc.stop(t + 0.13);
+}
+document.addEventListener(
+  "click",
+  (e) => {
+    if (e.target.closest("button")) clickTone();
+  },
+  true,
+);
+const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
+const studio = new T.Scene(),
+  cam = new T.OrthographicCamera(-2, 2, 2, -2, 0.1, 60),
+  gameCam = new T.PerspectiveCamera(48, 1, 0.1, 100);
+lights(studio);
+const stand = new T.Mesh(
+  new T.CylinderGeometry(1.92, 1.88, 0.139, 80),
+  new T.MeshStandardMaterial({ color: "#ffefcf" }),
+);
+studio.add(stand);
+stand.position.y = -0.074;
+const shade = document.createElement("canvas");
+shade.width = shade.height = 128;
+let ctx = shade.getContext("2d"),
+  grad = ctx.createRadialGradient(64, 64, 1, 64, 64, 64);
+grad.addColorStop(0, "#532913aa");
+grad.addColorStop(1, "#71301800");
+ctx.fillStyle = grad;
+ctx.fillRect(0, 0, 128, 128);
+let shadow = new T.Mesh(
+  new T.PlaneGeometry(2.55, 1.59),
+  new T.MeshBasicMaterial({
+    map: new T.CanvasTexture(shade),
+    transparent: true,
+  }),
+);
+shadow.rotation.x = -Math.PI / 2;
+studio.add(shadow);
+let o = {
+  hair: 0,
+  dye: 1,
+  skin: 2,
+  face: 0,
+  build: 0,
+  top: 0,
+  color: 0,
+  bottom: 0,
+  extra: 0,
+  name: "Raka",
+  birth: "2009-03-17",
+  path: "Explore",
+};
+let player,
+  tab = 0,
+  zoom = false,
+  angle = -0.16,
+  world,
+  g,
+  stored,
+  speed = 1,
+  near,
+  walk = 0,
+  drag,
+  joy = [0, 0],
+  keys = {},
+  elapsed = 0;
+const tabs = [
+  [
+    "Hair",
+    Scissors,
+    "Hairstyle",
+    "hair",
+    ["Sweep", "Bob", "Cloud", "Buns", "Long", "Buzz cut"],
+    "Hair color",
+    "dye",
+    dyes,
+  ],
+  [
+    "Face",
+    Smile,
+    "Face shape",
+    "face",
+    ["Soft", "Oval", "Square"],
+    "Skin tone",
+    "skin",
+    skin,
+  ],
+  [
+    "Body",
+    PersonStanding,
+    "Body type",
+    "build",
+    ["Regular", "Slim", "Broad"],
+    "Skin tone",
+    "skin",
+    skin,
+  ],
+  [
+    "Outfit",
+    Shirt,
+    "Top",
+    "top",
+    ["Hoodie", "Tee", "Varsity", "Stripes"],
+    "Fabric color",
+    "color",
+    colors,
+  ],
+  [
+    "Extras",
+    Glasses,
+    "Accessories",
+    "extra",
+    ["None", "Glasses", "Studs", "Headset"],
+  ],
+];
+function rebuild() {
+  if (player) player.root.removeFromParent();
+  player = avatar(g ? world : studio, o);
+}
+function frameCamera(c, w, h, y, tilt = 0.13) {
+  Object.assign(c, { left: -w / 2, right: w / 2, top: h / 2, bottom: -h / 2 });
+  c.position.set(0, y + tilt * 12, 12);
+  c.lookAt(0, y, 0);
+  c.updateProjectionMatrix();
+}
+const thumbs = new Map();
+function portrait(k, v) {
+  const opts = { ...o, [k]: v };
+  const key = k + JSON.stringify(opts);
+  if (thumbs.has(key)) return thumbs.get(key);
+  let model = avatar(studio, opts),
+    face = ["hair", "face", "extra"].includes(k);
+  model.root.rotation.y = -0.16;
+  frameCamera(
+    cam,
+    face ? 2.59 : 4.87,
+    face ? 2.22 : 4.2,
+    face ? 3.17 : 2.21,
+    0.046,
+  );
+  renderer.render(studio, cam);
+  const data = canvas.toDataURL();
+  model.root.removeFromParent();
+  if (thumbs.size > 100) thumbs.clear();
+  thumbs.set(key, data);
+  return data;
+}
+function choices() {
+  let [, , title, k, labels, label, prop, palette] = tabs[tab];
+  player.root.visible = stand.visible = shadow.visible = false;
+  renderer.setSize(184, 158, false);
+  $("#options").innerHTML =
+    "<h3>" +
+    title +
+    "</h3><section>" +
+    labels
+      .map(
+        (l, i) =>
+          '<button aria-label="' +
+          l +
+          '" title="' +
+          l +
+          '" data-opt="' +
+          i +
+          '" class="' +
+          (o[k] === i ? "selected" : "") +
+          '"><img src="' +
+          portrait(k, i) +
+          '">' +
+          (o[k] === i ? "<b>" + icon(Check, 14) + "</b>" : "") +
+          "</button>",
+      )
+      .join("") +
+    "</section>" +
+    (palette
+      ? "<h3>" +
+        label +
+        '</h3><div class="row palette">' +
+        palette
+          .map(
+            (v, i) =>
+              '<button aria-label="' +
+              label +
+              " " +
+              (i + 1) +
+              '" data-color="' +
+              i +
+              '" style="background:' +
+              v +
+              '" class="' +
+              (o[prop] === i ? "chosen" : "") +
+              '"></button>',
+          )
+          .join("") +
+        "</div>"
+      : "") +
+    (tab === 3
+      ? "<h3>Bottoms</h3><div class=row>" +
+        ["Cargo", "Denim", "Khaki", "Black"]
+          .map(
+            (l, i) =>
+              '<button class="' +
+              (o.bottom === i ? "active" : "") +
+              '" data-pants="' +
+              i +
+              '">' +
+              l +
+              "</button>",
+          )
+          .join("") +
+        "</div>"
+      : "");
+  player.root.visible = stand.visible = shadow.visible = true;
+  resize();
+  $("#options").onclick = (e) => {
+    let b = e.target.closest("button");
+    if (!b) return;
+    let d = b.dataset;
+    if (d.opt != null) o[k] = +d.opt;
+    if (d.color != null) o[prop] = +d.color;
+    if (d.pants != null) o.bottom = +d.pants;
+    rebuild();
+    choices();
+  };
+}
+function resize() {
+  let w = canvas.clientWidth,
+    h = canvas.clientHeight;
+  renderer.setSize(w, h, false);
+  let span = zoom ? 3.05 : Math.max(5.56, (4.3 * h) / w);
+  frameCamera(
+    cam,
+    (span * w) / h,
+    span,
+    zoom ? 2.93 : 2.04,
+    zoom ? 0.045 : 0.155,
+  );
+  gameCam.aspect = w / h;
+  gameCam.updateProjectionMatrix();
+}
+onresize = resize;
+function modal(title, body) {
+  dlg.innerHTML =
+    '<div class="row spread"><h2>' +
+    title +
+    '</h2><button id=close aria-label="Close">' +
+    icon(X) +
+    "</button></div>" +
+    body;
+  if (!dlg.open) dlg.showModal();
+  $("#close").onclick = () => dlg.close();
+  keys = {};
+  joy = [0, 0];
+  drag = null;
+}
+function creator() {
+  main.innerHTML =
+    "<header><strong><i>✿</i> Dayfolk</strong><div class=row>" +
+    (stored
+      ? "<button id=resume>Continue " + icon(Play, 16) + "</button>"
+      : "") +
+    '<button id=audio aria-label="Sound">' +
+    icon(Volume2) +
+    '</button><button id=settings aria-label="Settings">' +
+    icon(Settings2) +
+    '</button></div></header><div id=tools class=row><button aria-label="Turn left">' +
+    icon(ChevronLeft) +
+    '</button><button aria-label="Randomize">' +
+    icon(Dices) +
+    '</button><button aria-label="Zoom">' +
+    icon(ZoomIn) +
+    '</button><button aria-label="Turn right">' +
+    icon(ChevronRight) +
+    '</button></div><article><div class="row spread"><h1>Create character</h1><small>01 / 02</small></div><nav>' +
+    tabs
+      .map(
+        ([name, i], n) =>
+          '<button class="' +
+          (n === tab ? "active" : "") +
+          '">' +
+          icon(i, 25) +
+          name +
+          "</button>",
+      )
+      .join("") +
+    "</nav><div id=options></div><button id=next class=primary>Next " +
+    icon(ArrowRight) +
+    "</button></article>";
+  rebuild();
+  choices();
+  document.querySelectorAll("nav button").forEach(
+    (b, i) =>
+      (b.onclick = () => {
+        $("nav .active").className = "";
+        b.className = "active";
+        tab = i;
+        choices();
+      }),
+  );
+  $("#tools").onclick = (e) => {
+    let i = [...$("#tools").children].indexOf(e.target.closest("button"));
+    if (i === 0 || i === 3) angle += i === 0 ? -0.785 : 0.785;
+    if (i === 1) {
+      for (let [k, n] of Object.entries({
+        hair: 6,
+        dye: 8,
+        skin: 6,
+        face: 3,
+        build: 3,
+        top: 4,
+        color: 8,
+        bottom: 4,
+        extra: 4,
+      }))
+        o[k] = Math.floor(Math.random() * n);
+      rebuild();
+      choices();
+    }
+    if (i === 2) {
+      zoom = !zoom;
+      $("#tools").children[2].innerHTML = icon(zoom ? ZoomOut : ZoomIn);
+      resize();
+    }
+  };
+  $("#audio").onclick = (e) => {
+    sound = !sound;
+    e.currentTarget.innerHTML = icon(sound ? Volume2 : VolumeX);
+  };
+  $("#settings").onclick = () => {
+    modal(
+      "Settings",
+      "<p>Drag to rotate • Dice to shuffle</p><button id=quality>Switch graphics quality</button><button id=reset>Reset look</button>",
+    );
+    $("#quality").onclick = () => {
+      renderer.setPixelRatio(
+        renderer.getPixelRatio() === 0.8
+          ? Math.min(devicePixelRatio, 1.7)
+          : 0.8,
+      );
+      choices();
+      dlg.close();
+    };
+    $("#reset").onclick = () => location.reload();
+  };
+  if (stored) $("#resume").onclick = () => start(stored);
+  $("#next").onclick = () => {
+    modal(
+      "Your story · 02 / 02",
+      '<p>Depok · 1 July 2026 · Age 17<br>Baru lulus SMA. Tinggal di rumah keluarga dengan Rp1.000.000.</p><form><label>Name<input maxlength=20 required pattern=".*\\S.*" value="Raka"></label><label>Birthday<input type=date required min="2008-07-02" max="2009-07-01" value="2009-03-17"></label><label>First goal<select><option>Explore</option><option>Find work</option><option>Get fit</option></select></label><button class=primary>' +
+        (stored ? "Replace save & start" : "Start life") +
+        icon(ArrowRight) +
+        "</button></form>",
+    );
+    $("form").onsubmit = (e) => {
+      e.preventDefault();
+      let f = e.target.elements;
+      o.name = f[0].value.trim();
+      o.birth = f[1].value;
+      o.path = f[2].value;
+      dlg.close();
+      start(fresh(o));
+    };
+  };
+}
+const money = (n) => "Rp" + n.toLocaleString("id-ID");
+function persist() {
+  if (g) save(g).catch(() => notice("Save failed • check browser storage"));
+}
+function phone() {
+  modal(
+    "Daybook",
+    "<p id=profile></p><p>" +
+      {
+        Explore: "Kenalan sama tetangga di Taman.",
+        "Find work": "Coba shift barista di Kopi Sore.",
+        "Get fit": "Mulai jogging di Taman.",
+      }[o.path] +
+      "</p>" +
+      Object.entries(g.stats)
+        .map(
+          ([k, v]) =>
+            '<div class="row spread">' +
+            k +
+            '<meter value="' +
+            v +
+            '" max=100></meter>' +
+            Math.round(v) +
+            "</div>",
+        )
+        .join("") +
+      "<h3>Jl. Kenanga · Depok</h3><p>← Rumah · Warung Sari · Kopi Sore →<br>Taman di seberang warung.</p><button id=exit>Save & exit</button><h3>Recent activity</h3>" +
+      g.ledger
+        .slice(0, 10)
+        .map(
+          ([t, n, c]) =>
+            "<p>Day " +
+            (1 + Math.floor(t / 1440)) +
+            " · " +
+            n +
+            " " +
+            (c ? money(c) : "") +
+            "</p>",
+        )
+        .join(""),
+  );
+  $("#profile").textContent =
+    o.name + " · " + age(g) + " yrs · " + g.friends + " conversations";
+  $("#exit").onclick = async () => {
+    try {
+      await save(g);
+      location.reload();
+    } catch {
+      notice("Save failed");
+    }
+  };
+}
+function interact() {
+  if (!near || dlg.open) return;
+  modal(
+    near[0],
+    near[3]
+      .map(
+        ([n, t, c]) =>
+          "<button class=action>" +
+          n +
+          "<span>" +
+          t +
+          " min · " +
+          (c === 0 ? "Free" : (c < 0 ? "+" : "−") + money(Math.abs(c))) +
+          "</span></button>",
+      )
+      .join("") + "<p id=result></p>",
+  );
+  document.querySelectorAll(".action").forEach(
+    (b, i) =>
+      (b.onclick = () => {
+        const a = near[3][i],
+          err = act(g, a);
+        if (err) {
+          $("#result").textContent = err;
+          return;
+        }
+        dlg.close();
+        notice(a[0] + " ✓  +" + a[1] + " min");
+        persist();
+        hud();
+      }),
+  );
+}
+function hud() {
+  const date = new Date(Date.UTC(2026, 6, 1) + g.time * 60000);
+  $("#date").textContent = date.toLocaleString("en-GB", {
+    timeZone: "UTC",
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  $("#cash").textContent = money(g.cash);
+  $("#stats").innerHTML = ["Hunger", "Energy", "Water"]
+    .map(
+      (k) =>
+        "<div>" +
+        (k === "Hunger" ? "Fullness" : k) +
+        ' <meter value="' +
+        g.stats[k] +
+        '" max=100 low=25 high=65 optimum=90></meter></div>',
+    )
+    .join("");
+  const h = (g.time % 1440) / 60;
+  canvas.style.filter =
+    h < 6 || h >= 19
+      ? "brightness(.57) hue-rotate(16deg)"
+      : h > 16
+        ? "sepia(.28)"
+        : "";
+}
+function start(data) {
+  g = data;
+  o = g.o;
+  world = town();
+  angle = 0;
+  rebuild();
+  player.root.scale.setScalar(0.51);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFShadowMap;
+  document.body.className = "playing";
+  main.innerHTML =
+    '<header><div class="pill row">' +
+    icon(MapPin, 17) +
+    " Depok <span id=date></span></div><div class=row><div class=pill id=cash></div><button id=speed>1×</button><button id=pause aria-label=Pause>" +
+    icon(Pause) +
+    "</button><button id=phone aria-label=Daybook>" +
+    icon(Smartphone) +
+    "</button></div></header><aside id=stats></aside><div id=stick><b></b></div><button id=use class=primary></button>";
+  $("#use").onclick = interact;
+  $("#phone").onclick = phone;
+  $("#speed").onclick = (e) => {
+    speed = speed === 1 ? 4 : speed === 4 ? 12 : 1;
+    e.currentTarget.textContent = speed + "×";
+    $("#pause").innerHTML = icon(Pause);
+  };
+  $("#pause").onclick = (e) => {
+    speed = speed ? 0 : 1;
+    $("#speed").textContent = speed + "×";
+    e.currentTarget.innerHTML = icon(speed ? Pause : Play);
+  };
+  const stick = $("#stick");
+  stick.onpointerdown = (e) => {
+    stick.setPointerCapture(e.pointerId);
+    joystick(e);
+  };
+  function joystick(e) {
+    let r = stick.getBoundingClientRect(),
+      x = e.clientX - r.x - r.width / 2,
+      y = e.clientY - r.y - r.height / 2,
+      len = Math.max(34, Math.hypot(x, y));
+    joy = [x / len, y / len];
+    stick.firstChild.style.transform =
+      "translate(" + joy[0] * 34 + "px," + joy[1] * 34 + "px)";
+  }
+  stick.onpointermove = (e) => {
+    if (stick.hasPointerCapture(e.pointerId)) joystick(e);
+  };
+  stick.onlostpointercapture = () => {
+    joy = [0, 0];
+    stick.firstChild.style.transform = "";
+  };
+  resize();
+  hud();
+  persist();
+  setInterval(persist, 5000);
+  notice("WASD / joystick · Drag camera · E to interact");
+}
+canvas.onpointerdown = (e) => {
+  drag = e.clientX;
+  canvas.setPointerCapture(e.pointerId);
+};
+canvas.onpointermove = (e) => {
+  if (drag !== null && drag !== undefined) {
+    angle += (e.clientX - drag) * (g ? -0.009 : 0.014);
+    drag = e.clientX;
+  }
+};
+canvas.onlostpointercapture = () => (drag = null);
+onkeydown = (e) => {
+  if (!g || dlg.open || e.repeat) return;
+  keys[e.code] = 1;
+  if (e.code === "KeyE") interact();
+  if (e.code === "KeyP") phone();
+};
+onkeyup = (e) => delete keys[e.code];
+onblur = () => (keys = {});
+onpagehide = persist;
+let last = performance.now(),
+  traffic = -21;
+document.onvisibilitychange = () => {
+  last = performance.now();
+  keys = {};
+  persist();
+};
+function draw(now) {
+  const delta = Math.max(0, (now - last) / 1000),
+    dt = Math.min(0.16, delta);
+  last = now;
+  if (!g) {
+    player.root.rotation.y = angle;
+    player.head.rotation.z = 0.026 * Math.sin(now * 0.0017);
+    player.body.position.y = 0.012 * Math.sin(now * 0.002);
+    renderer.render(studio, cam);
+  } else {
+    let moving = false;
+    if (speed && !dlg.open && !document.hidden) {
+      traffic = ((traffic + dt * 4 + 22) % 44) - 22;
+      elapsed += delta * speed;
+      if (elapsed >= 1) {
+        tick(g, Math.floor(elapsed));
+        elapsed %= 1;
+        hud();
+      }
+      let x = joy[0] + (keys.KeyD || 0) - (keys.KeyA || 0),
+        z = joy[1] + (keys.KeyS || 0) - (keys.KeyW || 0);
+      if (Math.hypot(x, z) > 0.1) {
+        moving = true;
+        let a = Math.atan2(x, z) + angle,
+          run = keys.ShiftLeft && g.stats.Energy > 10,
+          d = dt * (run ? 6 : 3.5);
+        if (run) g.stats.Energy -= dt;
+        for (let n = 0; n < 12; n++) {
+          move(g, g.x + (Math.sin(a) * d) / 12, g.z);
+          move(g, g.x, g.z + (Math.cos(a) * d) / 12);
+        }
+        player.root.rotation.y = a;
+        walk += d * 3;
+      }
+    }
+    let stride = moving ? Math.sin(walk) * 0.47 : 0;
+    player.legs.forEach((l, i) => {
+      l.rotation.x = i ? stride : -stride;
+      player.arms[i].rotation.x = -l.rotation.x;
+    });
+    player.root.position.set(g.x, 0.08 + Math.abs(stride) * 0.11, g.z);
+    world.userData.van.position.x = traffic;
+    world.userData.van.visible =
+      Math.abs(traffic - g.x) > 2.6 || Math.abs(g.z - 2.95) > 1.3;
+    const distance = gameCam.aspect < 1 ? 9 : 7.5;
+    gameCam.position.set(
+      g.x + Math.sin(angle) * distance,
+      5.45,
+      g.z + Math.cos(angle) * distance,
+    );
+    gameCam.lookAt(g.x, 1.37, g.z);
+    for (const node of world.children)
+      if (node.userData.facade)
+        node.visible =
+          gameCam.position.z > -2.75 || Math.abs(node.position.x - g.x) > 7.6;
+    const place = places.find(
+      ([, x, z]) => Math.hypot(g.x - x, g.z - z) < 3.55,
+    );
+    if (place !== near || !$("#use").textContent) {
+      near = place;
+      $("#use").textContent = near ? "E · " + near[0] : "Walk closer";
+      $("#use").disabled = !near;
+    }
+    renderer.render(world, gameCam);
+  }
+  requestAnimationFrame(draw);
+}
+openSave()
+  .then((data) => (stored = data))
+  .catch(() => notice("Storage unavailable"))
+  .finally(() => {
+    creator();
+    requestAnimationFrame(draw);
+  });

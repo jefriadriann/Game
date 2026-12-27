@@ -1,0 +1,216 @@
+import * as T from "three";
+import { box, ball, group, avatar } from "./model.js";
+import { places } from "./sim.js";
+export function lights(scene) {
+  scene.add(new T.HemisphereLight(0xfffaff, 0xffddcd, 1.94));
+  const sun = new T.DirectionalLight(0xfff1da, 2.17);
+  sun.position.set(-6, 11, 6);
+  scene.add(sun);
+  const rim = new T.DirectionalLight(0xfff5cc, 2);
+  rim.position.set(3, 4, -6);
+  scene.add(rim);
+  return sun;
+}
+const white = "#fff1cd",
+  wood = "#864832",
+  glass = "#386273";
+function sign(p, name, x, y, z) {
+  let canvas = document.createElement("canvas");
+  canvas.width = 512;
+  canvas.height = 112;
+  let ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#193b44";
+  ctx.fillRect(0, 0, 512, 112);
+  ctx.fillStyle = white;
+  ctx.font = "bold 62px sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(name, 256, 78);
+  const map = new T.CanvasTexture(canvas);
+  map.colorSpace = T.SRGBColorSpace;
+  let m = new T.Mesh(
+    new T.PlaneGeometry(3.6, 0.79),
+    new T.MeshBasicMaterial({ map, side: T.DoubleSide }),
+  );
+  p.add(m);
+  m.position.set(x, y, z);
+}
+function tree(p, x, z) {
+  box(p, wood, x, 1.5, z, 0.36, 3, 0.36);
+  for (let i = -1; i <= 1; i++)
+    ball(
+      p,
+      ["#488865", "#77ae50", "#99c751"][i + 1],
+      x + i * 0.73,
+      3.46 - Math.abs(i) * 0.77,
+      z + i * 0.25,
+      1.29,
+      1.43,
+      1.23,
+    );
+}
+export function town() {
+  let p = new T.Scene();
+  p.background = new T.Color("#aee3fa");
+  p.fog = new T.FogExp2("#bce8fe", 0.033);
+  let sun = lights(p);
+  sun.castShadow = true;
+  Object.assign(sun.shadow.camera, {
+    left: -19,
+    right: 19,
+    top: 16,
+    bottom: -16,
+    far: 60,
+  });
+  sun.position.multiplyScalar(2);
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.normalBias = 0.025;
+  box(p, "#9bc965", 0, -0.18, 0, 130, 0.3, 130);
+  box(p, "#706f7c", 0, -0.047, 2, 100, 0.1, 4.4);
+  for (let x = -39; x < 40; x += 3) box(p, white, x, 0.01, 2, 1.5, 0.014, 0.09);
+  for (let z of [-1, 5]) box(p, "#e3c7aa", 0, -0.06, z, 80, 0.22, 1.77);
+  for (let x = -30; x <= 30; x += 2)
+    for (let z of [-0.28, 4.28])
+      box(p, x % 4 ? white : glass, x, 0.07, z, 2, 0.14, 0.21);
+  for (let i = 0; i < 7; i++)
+    box(p, white, 0, 0.021, 0.4 + i * 0.53, 2, 0.02, 0.29);
+  for (let i = -4; i <= 4; i++) {
+    let a = group(p, i * 7, 0, -5.94),
+      c = ["#6abda7", "#ffbf52", "#e97254"][Math.abs(i + 1) % 3];
+    a.userData.facade = true;
+    if (i === -1) {
+      for (let k = -5; k < 6; k++)
+        if (Math.abs(k) > 1)
+          box(a, white, k * 0.565, 0.49, 4.27, 0.44, 0.91, 0.14, 0.06);
+      for (let j of [-1, 1]) box(a, wood, j * 2, 0.49, 4.2, 2.14, 0.12, 0.13);
+    } else if (i === 0 || i === 1) {
+      const counter = group(a, -1.94, 0, 3.83);
+      box(counter, wood, 0, 0.59, 0, 1.92, 1.07, 0.73);
+      box(counter, white, 0, 1.15, 0, 2.06, 0.12, 0.84);
+      for (let k = -2; k <= 2; k++) {
+        if (i === 0) {
+          ball(counter, "white", k * 0.344, 1.24, 0, 0.17, 0.05, 0.17);
+          ball(
+            counter,
+            k % 2 ? "#e55218" : "#95be34",
+            k * 0.344,
+            1.31,
+            0,
+            0.141,
+            0.105,
+            0.133,
+          );
+        } else {
+          box(counter, white, k * 0.31, 1.37, 0, 0.19, 0.31, 0.19, 0.045);
+          box(counter, wood, k * 0.31, 1.51, 0, 0.214, 0.066, 0.214, 0.028);
+        }
+      }
+    }
+    box(a, c, 0, 1.9, 0, 6.34, 3.8, 5.8);
+    for (let j of [-1, 1]) {
+      box(a, white, j * 1.97, 1.55, 2.92, 1.65, 1.85, 0.14);
+      box(a, glass, j * 1.97, 1.55, 3, 1.45, 1.66, 0.06);
+      box(a, white, j * 1.97, 1.55, 3.06, 0.07, 1.68, 0.06);
+      box(a, wood, j * 2.68, 0.324, 3.44, 0.56, 0.62, 0.59, 0.08);
+      ball(a, "#569748", j * 2.68, 0.84, 3.44, 0.435, 0.49, 0.445);
+      box(a, "#ba5234", 0, 4.32, j * 1.61, 6.97, 0.28, 3.93).rotation.x =
+        j * 0.39;
+      for (let k = -7; k <= 7; k++)
+        box(
+          a,
+          "#db6646",
+          k * 0.46,
+          4.445,
+          j * 1.61,
+          0.135,
+          0.137,
+          3.94,
+        ).rotation.x = j * 0.39;
+    }
+    box(a, wood, 0, 1.32, 2.96, 1.59, 2.64, 0.15);
+    box(a, glass, 0, 1.74, 3.05, 1.23, 1.36, 0.05);
+    ball(a, white, 0.54, 1.1, 3.11, 0.086);
+    for (let j = -6; j <= 6; j++) {
+      let f = j % 2 ? white : c;
+      box(a, f, j * 0.48, 2.96, 3.54, 0.48, 0.11, 1.49).rotation.x = 0.26;
+      box(a, f, j * 0.48, 2.69, 4.24, 0.48, 0.31, 0.1, 0.048);
+    }
+    sign(a, places[i + 1]?.[0] || "TOKO", 0, 3.69, 3.63);
+    tree(p, i * 7 + 3.56, -2.91);
+    for (let z of [-16, 20])
+      box(
+        p,
+        i % 2 ? "#eac49a" : "#89adc7",
+        i * 7,
+        0,
+        z,
+        6,
+        14 + 10 * Math.cos(i * 7),
+        6,
+      );
+    tree(p, i * 4, 11 + Math.cos(i));
+    if (Math.abs(i) > 2) tree(p, i * 5, 6);
+  }
+  sign(p, "Taman", 0, 1.6, 8);
+  box(p, wood, 0, 0.8, 7.9, 0.18, 1.6, 0.2);
+  for (let i of [-1, 1]) {
+    box(p, wood, i * 4, 0.53, 7, 3, 0.16, 0.78);
+    box(p, wood, i * 4, 0.98, 7.38, 3, 0.62, 0.14);
+    for (let x of [-1, 1]) box(p, glass, i * 4 + x, 0.26, 7, 0.15, 0.52, 0.55);
+  }
+  for (let i of [-1, 1]) {
+    let bike = group(p, i * 7, 0.055, 5.17);
+    for (let j of [-1, 1]) {
+      ball(bike, "#282737", j * 0.66, 0.29, 0, 0.29, 0.29, 0.119);
+      ball(bike, "#abbbc5", j * 0.66, 0.29, 0, 0.166, 0.166, 0.126);
+    }
+    box(bike, "#bf3921", -0.367, 0.615, 0, 1.03, 0.44, 0.49, 0.19);
+    box(bike, glass, -0.32, 0.874, 0, 0.99, 0.17, 0.475, 0.081);
+    box(bike, "#ef593a", 0.545, 0.734, 0, 0.27, 0.81, 0.45, 0.12).rotation.z =
+      0.33;
+    box(bike, glass, 0.44, 1.137, 0, 0.093, 0.08, 0.788);
+    ball(bike, white, 0.555, 1.081, 0, 0.152);
+    let pole = group(p, i * 10.86, 0, -0.83);
+    box(pole, glass, 0, 2.49, 0, 0.124, 5, 0.124);
+    box(pole, glass, 0, 5, 0.52, 0.144, 0.145, 1.232);
+    box(pole, white, 0, 4.94, 1, 0.44, 0.182, 0.63);
+  }
+  const npc = avatar(p, {
+    hair: 3,
+    dye: 0,
+    skin: 1,
+    face: 1,
+    extra: 1,
+    build: 1,
+    color: 2,
+    top: 3,
+    bottom: 1,
+  });
+  npc.root.scale.setScalar(0.47);
+  npc.root.position.set(1.6, 0.06, -1.86);
+  npc.root.rotation.y = -0.56;
+  const van = group(p, 0, 0, 2.95);
+  box(van, "#43abb6", 0, 0.88, 0, 3.79, 1.44, 1.45, 0.23);
+  box(van, glass, 0, 1.197, 0, 3.8, 0.571, 1.46, 0.148);
+  for (let i of [-1, 1]) {
+    box(van, white, 0, 0.817, i * 0.737, 3.57, 0.103, 0.023);
+    for (let j of [-1, 1]) {
+      ball(van, "#343440", 1.24 * i, 0.339, 0.674 * j, 0.34, 0.339, 0.153);
+      box(van, "#ffb84f", 1.881 * i, 0.662, 0.49 * j, 0.06, 0.235, 0.245);
+      box(van, "#43abb6", i * 0.755, 1.236, 0.73 * j, 0.118, 0.636, 0.051);
+    }
+  }
+  p.userData.van = van;
+  return p;
+}
+export function move(g, x, z) {
+  if (Math.abs(x) > 10 || z < -2.18 || z > 8.8) return;
+  if (Math.abs(z - 5.17) < 0.81 && Math.abs(Math.abs(x) - 7) < 1.43) return;
+  if (z < -1.19 && Math.abs(x - Math.round(x / 7) * 7) > 1.85) return;
+  if (
+    (z > 6.11 && z < 8.06 && Math.abs(Math.abs(x) - 4) < 2.04) ||
+    Math.hypot(z - 8, x) < 0.65
+  )
+    return;
+  g.x = x;
+  g.z = z;
+}
