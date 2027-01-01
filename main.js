@@ -779,7 +779,7 @@ function start(data) {
   persist();
   setInterval(persist, 5000);
   if (due(g)) plan(null);
-  notice("E untuk keluar · jalan ke kanan menuju warung");
+  notice("WASD atau ↑ ← ↓ → untuk jalan · E untuk interaksi");
 }
 canvas.onpointerdown = (e) => {
   drag = e.clientX;
@@ -793,7 +793,9 @@ canvas.onpointermove = (e) => {
 };
 canvas.onlostpointercapture = () => (drag = null);
 onkeydown = (e) => {
-  if (!g || dlg.open || e.repeat) return;
+  if (!g || dlg.open || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.code.startsWith("Arrow")) e.preventDefault();
+  if (e.repeat) return;
   keys[e.code] = 1;
   if (e.code === "KeyE") interact();
   if (e.code === "KeyP") phone();
