@@ -81,9 +81,22 @@ export const places = [
       ["Teh tawar", 5, 3000, 0, 0, 35],
     ],
   ],
+  ["Florist", -21, 14, [["Rangkai buket", 90, -55000, 0, -7]]],
+  [
+    "Kedai Teh",
+    0,
+    14,
+    [
+      ["Teh melati", 10, 6000, 0, 5, 40],
+      ["Pisang goreng", 15, 8000, 25],
+    ],
+  ],
+  ["Studio", 21, 14, [["Foto produk", 90, -65000, 0, -8]]],
 ];
 export const circuit = 91;
-export function district(x) {
+export function district(x, z = 0) {
+  if (z > 14.5) return "Jl. Kenanga";
+  if (z > 5) return "Taman Kota";
   return x < -24.5 ? "Pasar Pagi" : x > 24.5 ? "Area Kampus" : "Jl. Melati";
 }
 export function fresh(o) {
@@ -194,7 +207,8 @@ export function upgrade(g) {
         !Number.isFinite(row[2]),
     ) ||
     (g.version === 2 &&
-      (![null, 0, 1].includes(g.room) ||
+      ((g.room !== null &&
+        (!Number.isInteger(g.room) || !places[g.room] || g.room === 3)) ||
         ![g.study, g.skill, g.stock, g.sari].every(Number.isFinite) ||
         [g.exam, g.shift, g.deadline].some(
           (t) => t != null && (!Number.isInteger(t) || t < g.time),

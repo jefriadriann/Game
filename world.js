@@ -143,7 +143,7 @@ export function town() {
       3.63,
     );
     tree(a, 3.56, 3.03);
-    for (let z of [-16, 20])
+    for (let z of [-16, 39])
       box(
         p,
         i % 2 ? "#eac49a" : "#89adc7",
@@ -154,9 +154,10 @@ export function town() {
         14 + 10 * Math.cos(i * 7),
         6,
       );
-    tree(p, i * 4, 11 + Math.cos(i));
+
     if (Math.abs(i) > 2 && Math.abs(i) <= 4) tree(p, i * 5, 6);
   }
+  crossroads(p);
   sign(p, "Taman", 0, 1.6, 8);
   box(p, wood, 0, 0.8, 7.9, 0.18, 1.6, 0.2);
   for (let i of [-1, 1]) {
@@ -231,9 +232,16 @@ export function move(g, x, z) {
     }
     return;
   }
-  if (z < -1.15 || z > 8.8) return;
+  if (z < -1.15 || z > 22.8) return;
   if (x >= circuit / 2) x -= circuit;
   else if (x < -circuit / 2) x += circuit;
+  if (
+    z > 9.2 &&
+    z < 14.5 &&
+    Math.abs(x - 21 * Math.round(x / 21)) < 3.5 &&
+    Math.abs(x) < 26
+  )
+    return;
   if (Math.abs(z - 5.17) < 0.81 && Math.abs(Math.abs(x) - 7) < 1.43) return;
   if (
     Math.hypot(Math.abs(x) - 15, z - 6) < 0.6 ||
@@ -250,26 +258,170 @@ export function move(g, x, z) {
 }
 
 export function interiors(scene) {
-  for (const x of [40, 80]) {
+  for (const [id, [name]] of places.entries()) {
+    if (id === 3) continue;
+    const x = id ? 80 : 40;
     const room = group(scene, x, 0, 100);
-    room.userData.interior = x === 40 ? 0 : 1;
+    room.userData.interior = id;
+    room.visible = false;
     box(room, "#daac79", 0, 0, 0, 9, 0.12, 7);
     for (let i = -4; i <= 4; i++)
       box(room, "#be8658", i, 0.064, 0, 0.018, 0.008, 7);
-    box(room, "#f6dfb3", 0, 1.6, -3.5, 9, 3.2, 0.15);
+    box(
+      room,
+      ["#f6dfb3", "#d8edd1", "#e5c6af", "#f3dac1", "#bacfdf"][id % 5],
+      0,
+      1.6,
+      -3.5,
+      9,
+      3.2,
+      0.15,
+    );
     for (const side of [-1, 1]) {
       box(room, "#46745c", 4.45 * side, 0.65, 0, 0.1, 1.3, 7);
       box(room, wood, side * 3, 0.36, 3.45, 3, 0.72, 0.1);
       box(room, "#77afb2", side * 3, 2, -3.38, 1.8, 1.4, 0.08);
       box(room, white, side * 3, 2, -3.3, 0.08, 1.4, 0.08);
     }
-    sign(room, x === 40 ? "Rumah Raka" : "Bu Sari", 0, 2.45, -3.35);
+    sign(
+      room,
+      id === 0 ? "Rumah Raka" : id === 1 ? "Bu Sari" : name,
+      0,
+      2.45,
+      -3.35,
+    );
     box(room, "#ffca50", 0, 0.08, 2.8, 2.5, 0.04, 1);
     box(room, wood, 0, 0.45, -1, 4, 0.85, 1.2);
     box(room, x === 40 ? "#609897" : white, 0, 0.94, -1, 4.1, 0.18, 1.3, 0.06);
     if (x === 40) box(room, white, -1.3, 1.12, -1, 0.7, 0.25, 1, 0.1);
-    else
-      for (let i = -1; i <= 1; i++)
-        ball(room, "#dc7431", i, 1.1, -1, 0.32, 0.14, 0.32);
+    else furnish(room, name);
+  }
+}
+function furnish(room, name) {
+  const colors = ["#de6842", "#faab41", "#487565", "#417687"];
+  for (const side of [-1, 1]) {
+    box(room, wood, side * 3.05, 1, -3.18, 2.1, 0.12, 0.44);
+    for (let j = 0; j < 5; j++)
+      box(
+        room,
+        colors[j % 4],
+        side * 3.05 - 0.68 + j * 0.34,
+        1.27,
+        -3.17,
+        0.26,
+        0.4,
+        0.28,
+      );
+  }
+  if (name === "Laundry" || name === "Bengkel" || name === "Studio") {
+    for (let i of [-1, 1]) {
+      const laundry = name === "Laundry";
+      if (laundry || name === "Studio")
+        box(
+          room,
+          laundry ? white : glass,
+          i,
+          1.55,
+          -1,
+          1.1,
+          laundry ? 1.15 : 0.72,
+          0.7,
+          0.07,
+        );
+      ball(room, "#26363f", i, 1.56, -0.62, 0.43, 0.43, 0.15);
+      ball(
+        room,
+        laundry ? "#93d9e6" : "#81939d",
+        i,
+        1.56,
+        -0.49,
+        0.27,
+        0.27,
+        0.06,
+      );
+    }
+  } else if (["Kampus", "Pustaka"].includes(name)) {
+    for (let j = 0; j < 9; j++)
+      box(
+        room,
+        colors[j % 4],
+        -1.65 + j * 0.22,
+        1.34,
+        -1,
+        0.19,
+        0.54 + 0.15 * (j % 2),
+        0.42,
+      );
+    box(room, glass, 1, 1.49, -1, 1.2, 0.85, 0.12);
+    box(room, "#aadfdc", 1, 1.5, -0.92, 1, 0.62, 0.03);
+  } else if (["Kopi Sore", "Kedai Teh"].includes(name)) {
+    box(room, glass, -1.15, 1.52, -1, 1.22, 0.93, 0.7, 0.08);
+    box(room, "#abbcba", -1.15, 1.5, -0.62, 1, 0.31, 0.12);
+    for (let i = 0; i < 4; i++) {
+      box(room, white, 0.08 + i * 0.5, 1.25, -1, 0.33, 0.42, 0.34, 0.06);
+      ball(room, wood, 0.08 + i * 0.5, 1.46, -1, 0.14, 0.015, 0.14);
+    }
+  } else {
+    for (let i = -1; i <= 1; i++) {
+      box(room, wood, i * 1.28, 1.12, -1, 1.14, 0.16, 0.91);
+      for (let j = 0; j < 6; j++) {
+        const x = i * 1.28 + ((j % 3) - 1) * 0.34,
+          z = -1.19 + Math.floor(j / 3) * 0.38;
+        if (name === "Florist")
+          box(room, "#46745c", x, 1.46, z, 0.05, 0.57, 0.05);
+        const bread = name === "Toko Roti";
+        ball(
+          room,
+          bread ? "#c88036" : colors[(j + 2 + i) % 3],
+          x,
+          name === "Florist" ? 1.77 : 1.34,
+          z,
+          0.16,
+          bread ? 0.1 : 0.17,
+          0.17,
+        );
+      }
+    }
+  }
+}
+function crossroads(p) {
+  const asphalt = "#706f7c";
+  box(p, "#e3c7aa", 0, -0.09, 18, 180, 0.24, 7.6);
+  box(p, asphalt, 0, 0.04, 18, 180, 0.06, 4.6);
+  for (let i = -80; i <= 80; i += 3)
+    box(p, white, i, 0.078, 18, 1.45, 0.012, 0.11);
+  for (const x of [-31, -11, 11, 31]) {
+    const shift = Math.sign(x) * 3;
+    const lane = group(p, x + shift / 2, 0, 10);
+    lane.rotation.y = Math.atan2(shift, 16);
+    box(lane, "#e3c7aa", 0, 0.04, 0, 6.1, 0.08, 12);
+    box(lane, asphalt, 0, 0.09, 0, 4.25, 0.016, 14.8);
+    for (let j = -5; j <= 5; j += 2.5)
+      box(lane, white, 0, 0.104, j, 0.1, 0.012, 1.25);
+    for (let j = -2; j <= 2; j++)
+      box(lane, white, j * 0.71, 0.105, -5.8, 0.4, 0.012, 1.15);
+    for (const side of [-1, 1]) tree(lane, side * 4, 15);
+  }
+  for (const [name, x, z] of places) {
+    if (z !== 14) continue;
+    const a = group(p, x, 0, 12);
+    a.userData.facade = true;
+    a.userData.origin = x;
+    a.userData.south = true;
+    box(
+      a,
+      x === 0 ? "#eaaa55" : x < 0 ? "#6ea988" : "#5585a3",
+      0,
+      1.6,
+      0,
+      6.2,
+      3.2,
+      4,
+    );
+    box(a, "#a24f39", 0, 3.32, 0, 6.6, 0.32, 4.5);
+    for (const j of [-1, 1])
+      box(a, glass, j * 1.93, 1.55, 2.05, 1.6, 1.5, 0.15);
+    box(a, wood, 0, 1.19, 2.05, 1.42, 2.38, 0.17);
+    sign(a, name, 0, 2.95, 2.2);
   }
 }

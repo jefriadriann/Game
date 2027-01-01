@@ -479,7 +479,7 @@ function phone() {
   const morning = Math.floor(g.time / 1440) * 1440 + 420;
   const target = agenda(g) || (morning > g.time ? morning : morning + 1440);
   const mapX = g.room == null ? g.x : places[g.room][1],
-    mapZ = g.room == null ? g.z : -1;
+    mapZ = g.room == null ? g.z : places[g.room][2] + 2;
 
   modal(
     "Jurnal",
@@ -512,11 +512,11 @@ function phone() {
             "</div>",
         )
         .join("") +
-      "<h3>Rute melingkar · Depok</h3><div class=map><div class=road>Pasar ↔ Laundry ↔ Melati ↔ Bakso ↔ Kampus</div><b style=left:" +
+      '<h3>Peta jalan · Depok</h3><div class=map><svg aria-hidden=true viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M0 22H100 M0 79H100 M16 22L13 79 M38 22L35 79 M62 22L65 79 M84 22L87 79" stroke="#fff7df" stroke-width="3"/></svg><div class=road>Pasar ↔ Laundry ↔ Melati ↔ Bakso ↔ Kampus</div><b style=left:' +
       ((mapX + circuit / 2) / circuit) * 100 +
       "%;top:" +
-      (mapZ + 4) * 7 +
-      "%>●</b>Taman</div><button id=exit>Simpan & keluar</button><h3>Riwayat</h3>" +
+      (mapZ + 4) * 3.6 +
+      "%>●</b>Florist · Kedai Teh · Studio</div><button id=exit>Simpan & keluar</button><h3>Riwayat</h3>" +
       g.ledger
         .slice(0, 10)
         .map(
@@ -561,14 +561,14 @@ function travel(room) {
   const old = g.room;
   g.room = room;
   g.x = room == null ? places[old][1] : room ? 80 : 40;
-  g.z = room == null ? 0 : 2.35;
+  g.z = room == null ? places[old][2] + 3 : 2.35;
   angle = 0;
   near = null;
   persist();
   hud();
   notice(
     room == null
-      ? "Jl. Melati · Warung di tengah"
+      ? district(g.x, g.z) + " · Lihat simpang di peta (P)"
       : "Dekati meja · keluar lewat karpet kuning",
   );
 }
@@ -680,11 +680,12 @@ function interact() {
   const i = places.indexOf(near);
   if (i === 1 && !open(g))
     return notice("Buka 07.00–21.00 · P untuk maju waktu");
-  if (i < 2 && g.room == null) return travel(i);
+  if (i !== 3 && g.room == null) return travel(i);
   plan(i);
 }
 function hud() {
-  $("#loc").textContent = g.room == null ? district(g.x) : places[g.room][0];
+  $("#loc").textContent =
+    g.room == null ? district(g.x, g.z) : places[g.room][0];
   world.userData.sari.visible = open(g) && g.room === 1;
   world.userData.sari.position.set(
     g.time % 1440 < 720 ? 79.3 : 80.7,
@@ -856,10 +857,10 @@ function draw(now) {
         player.root.rotation.y = a;
         const dx = Math.abs(g.x - startX);
         const traveled = Math.hypot(Math.min(dx, circuit - dx), g.z - startZ);
-        if (g.room == null && district(startX) !== district(g.x)) {
+        if (g.room == null && district(startX, startZ) !== district(g.x, g.z)) {
           hud();
           persist();
-          notice(district(g.x));
+          notice(district(g.x, g.z));
         }
         moving = traveled > 0.0001;
         if (run) g.stats.Energy = Math.max(0, g.stats.Energy - traveled / 6);
@@ -895,7 +896,12 @@ function draw(now) {
         node.visible =
           outside &&
           Math.abs(node.position.x - g.x) < 30 &&
-          (gameCam.position.z > -2.75 || Math.abs(node.position.x - g.x) > 7.6);
+          (Math.abs(node.position.x - g.x) > 7.6 ||
+            (node.userData.south
+              ? g.z >= 14.5
+                ? gameCam.position.z > 14
+                : gameCam.position.z < 9.5
+              : gameCam.position.z > -2.75));
       }
     const place =
       g.room != null
@@ -906,10 +912,16 @@ function draw(now) {
               ? places[g.room]
               : null
           : null
-        : places.find(([, x, z]) => Math.hypot(g.x - x, g.z - z) < 3.55);
+        : places.find(
+            ([, x, z]) =>
+              (z !== 14 || g.z > 14.4) &&
+              Math.hypot(g.x - x, g.z - z) < (z === 14 ? 4.65 : 3.55),
+          );
     if (place !== near || !$("#use").textContent) {
       near = place;
-      $("#use").textContent = near ? "E · " + near[0] : "Dekati meja / pintu";
+      $("#use").textContent = near
+        ? "E · " + (outside && near !== places[3] ? "Masuk " : "") + near[0]
+        : "Dekati meja / pintu";
       $("#use").disabled = !near;
     }
     if (!dlg.open) renderer.render(world, gameCam);

@@ -138,3 +138,23 @@ test("dua putaran dari palang Laundry ke dua arah", () => {
     for (const [, x] of places) assert.ok(seen.has(x));
   }
 });
+test("semua interior bisa dimuat ulang dan meja tidak tembus", () => {
+  for (const [id] of places.entries()) {
+    if (id === 3) continue;
+    const g = upgrade(newLife());
+    Object.assign(g, { room: id, x: id ? 80 : 40, z: 2.35 });
+    const saved = upgrade(structuredClone(g));
+    move(saved, g.x, 1);
+    move(saved, g.x, -1);
+    assert.equal(saved.z, 1);
+  }
+});
+test("empat simpang menghubungkan kedua jalan", () => {
+  for (const x of [-31, -11, 11, 31]) {
+    const g = { x, z: 2 };
+    for (let i = 1; i <= 64; i++) {
+      move(g, x + (Math.sign(x) * 3 * i) / 64, 2 + i / 4);
+      assert.equal(g.z, 2 + i / 4);
+    }
+  }
+});
