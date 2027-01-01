@@ -907,3 +907,37 @@ body:not(.playing) header {
     min-height: 94px;
   }
 }
+#music {
+  position: absolute;
+  right: calc(4% + 104px);
+  top: calc(clamp(82px, 13vh, 130px) + clamp(154px, 15vw, 224px) * 0.62 + 18px);
+  border-radius: 50%;
+  background: #fff9eb;
+  color: #174f41;
+  width: 48px;
+  height: 48px;
+  font-size: 24px;
+  padding: 0;
+}
+#musicLevel {
+  accent-color: #107e64;
+  padding: 0;
+  cursor: pointer;
+}
+@media (max-width: 650px) {
+  #music {
+    top: 210px;
+    right: calc(4% + 88px);
+    width: 42px;
+    height: 42px;
+  }
+}
+@media (max-height: 540px) {
+  #music {
+    top: 151px;
+    right: calc(4% + 76px);
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
+  }
+}

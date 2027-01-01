@@ -1,3 +1,4 @@
+import { connectMusic, settings as musicSettings } from "./music.js";
 import logo from "./dayfolk.png";
 import { motion } from "./motion.js";
 import { mount, names } from "./drive.js";
@@ -109,6 +110,7 @@ function notice(s) {
   clearTimeout(timer);
   timer = setTimeout(() => ($("#notice").textContent = ""), 2800);
 }
+const bindMusic = connectMusic(notice);
 function clickTone() {
   if (!sound) return;
   audio ??= new AudioContext();
@@ -384,9 +386,9 @@ function creator() {
     (stored
       ? "<button id=resume>Lanjutkan " + icon(Play, 16) + "</button>"
       : "") +
-    '<button id=audio aria-label="Sound">' +
+    '<button id=audio aria-label="Efek suara">' +
     icon(Volume2) +
-    '</button><button id=settings aria-label="Settings">' +
+    '</button><button id=settings aria-label="Pengaturan musik dan grafis">' +
     icon(Settings2) +
     '</button></div></header><div id=tools class=row><button aria-label="Turn left">' +
     icon(ChevronLeft) +
@@ -449,13 +451,16 @@ function creator() {
   };
   $("#audio").onclick = (e) => {
     sound = !sound;
+    notice(sound ? "Efek suara aktif" : "Efek suara mati");
     e.currentTarget.innerHTML = icon(sound ? Volume2 : VolumeX);
   };
   $("#settings").onclick = () => {
     modal(
       "Settings",
-      "<p>Drag to rotate • Dice to shuffle</p><button id=quality>Switch graphics quality</button><button id=reset>Reset look</button>",
+      musicSettings() +
+        "<p>Drag to rotate • Dice to shuffle</p><button id=quality>Switch graphics quality</button><button id=reset>Reset look</button>",
     );
+    bindMusic();
     $("#quality").onclick = () => {
       renderer.setPixelRatio(
         renderer.getPixelRatio() === 0.8
@@ -803,8 +808,12 @@ function start(data) {
     icon(Pause) +
     "</button><button id=phone aria-label=Jurnal>" +
     icon(Smartphone) +
-    "</button></div></header><aside id=stats></aside><button id=miniBtn aria-label='Peta Kenanga (M)'><canvas id=mini width=420 height=260></canvas><span>Peta · M</span></button><button id=ride></button><button id=gameZoom>Zoom</button><div id=stick><b></b></div><button id=use class=primary></button>";
+    "</button></div></header><aside id=stats></aside><button id=miniBtn aria-label='Peta Kenanga (M)'><canvas id=mini width=420 height=260></canvas><span>Peta · M</span></button><button id=music aria-label='Musik' title='Musik'>♫</button><button id=ride></button><button id=gameZoom>Zoom</button><div id=stick><b></b></div><button id=use class=primary></button>";
   initArt();
+  $("#music").onclick = () => {
+    modal("Musik", musicSettings());
+    bindMusic();
+  };
   $("#ride").onclick = rides;
   $("#miniBtn").onclick = () => showMap(g, modal);
   $("#gameZoom").onclick = () =>
