@@ -1,4 +1,4 @@
-# Kenanga
+# Dayfolk · Kenanga
 
 Life sim 3D berbasis Dayfolk, Three.js, Vite dan WebGL 2. Gunakan Node 24, npm ci, npm run dev. Untuk Vercel gunakan npm run build dan direktori dist. Semua aset masuk ke index.html.
 
@@ -18,3 +18,7 @@ Jalankan npm test untuk simulasi termasuk fixture pesanan RW. Setelah build, jal
 ## Peta dan aset
 
 Tekan M atau ketuk minimap untuk melihat 17 lokasi. Pilih lokasi untuk menandainya, lalu ketuk lagi untuk menghapus. Panah oranye menunjukkan arah tujuan di luar minimap. P membuka jurnal dan Galeri Kenanga. Folder art menyimpan 24 WebP dari deployment Kenanga sebelumnya, termasuk 12 lembar ilustrasi, delapan tekstur dan empat ilustrasi utama.
+
+Di jalan tekan V untuk memilih sepeda, motor, atau mobil. Gunakan kontrol gerak biasa dan turun dengan E atau V sebelum memasuki toko. Kendaraan tersedia gratis dan hanya dapat digunakan di jalan. Empat simpang menghubungkan Jl. Melati dan Jl. Kenanga. Buka M untuk mencari lokasi atau memilih kategori. Peta besar memberi panduan skematis dan bisa digeser. Penanda di minimap selalu mengacu pada koordinat dunia.
+
+Aktivitas berdurasi menjalankan animasi sesudah transaksi disimpan. Makan, minum, membaca, tidur dan joging memakai pose tersendiri. Pekerjaan lain menggunakan gerakan tangan bersama. Taman tetap berada di luar ruangan.

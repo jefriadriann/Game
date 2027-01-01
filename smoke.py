@@ -18,6 +18,7 @@ with sync_playwright() as p:
         press('form button')
         page.wait_for_selector('#use:enabled')
         def use(action):
+            page.wait_for_function("()=>!document.body.classList.contains('performing')")
             if touch: press('#use')
             else: page.keyboard.press('e')
             press('.action:has-text("'+action+'")')

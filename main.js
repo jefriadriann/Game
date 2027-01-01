@@ -1,3 +1,47 @@
+import logo from "./dayfolk.png";
+import { motion } from "./motion.js";
+import { mount, names } from "./drive.js";
+let animator;
+function rides() {
+  if (g.room != null || dlg.open || animator.busy) return;
+  if (g.ride) {
+    mount(g, 0);
+    persist();
+    hud();
+    notice("Turun · berjalan ke pintu untuk masuk");
+    return;
+  }
+  modal(
+    "Kendaraan",
+    "<p>Naik dari tepi jalan. Gunakan WASD, panah atau joystick. Tekan V untuk turun.</p>" +
+      names
+        .slice(1)
+        .map(
+          (n, i) =>
+            "<button class=action>" +
+            n +
+            "<span>" +
+            ["Santai", "Cepat", "Paling cepat"][i] +
+            "</span></button>",
+        )
+        .join("") +
+      "<p id=roadHint></p>",
+  );
+  dlg.querySelectorAll(".action").forEach(
+    (btn, i) =>
+      (btn.onclick = () => {
+        if (!mount(g, i + 1)) {
+          $("#roadHint").textContent = "Dekati jalan dulu.";
+          return;
+        }
+        player.root.rotation.y = Math.PI / 2;
+        dlg.close();
+        persist();
+        hud();
+        notice(names[g.ride] + " · V untuk turun");
+      }),
+  );
+}
 import { gallery, artwork, initArt, drawMap, showMap } from "./atlas.js";
 import { upgrade, open, agenda, due, stamp, activities } from "./sim.js";
 import { interiors } from "./world.js";
@@ -334,7 +378,9 @@ function modal(title, body) {
 }
 function creator() {
   main.innerHTML =
-    "<header><strong><i>✿</i> Kenanga</strong><div class=row>" +
+    '<header><img id=brand alt="Dayfolk" src="' +
+    logo +
+    '"><div class=row>' +
     (stored
       ? "<button id=resume>Lanjutkan " + icon(Play, 16) + "</button>"
       : "") +
@@ -672,13 +718,19 @@ function plan(at) {
         if (due(g)) plan(null);
         else {
           dlg.close();
+          if (options[i].m > 0) {
+            animator.play(options[i].label);
+            angle = 0;
+          }
           notice(g.ledger[0][1]);
         }
       }),
   );
 }
 function interact() {
-  if (!near || dlg.open) return;
+  if (dlg.open || animator.busy) return;
+  if (g.ride) return rides();
+  if (!near) return;
   if (near === exitDoor) return travel(null);
   const i = places.indexOf(near);
   if (i === 1 && !open(g))
@@ -687,6 +739,11 @@ function interact() {
   plan(i);
 }
 function hud() {
+  $("#ride").hidden = g.room != null;
+  $("#ride").textContent = g.ride
+    ? "V · Turun " + names[g.ride]
+    : "V · Kendaraan";
+
   $("#loc").textContent =
     g.room == null ? district(g.x, g.z) : places[g.room][0];
   world.userData.sari.visible = open(g) && g.room === 1;
@@ -726,6 +783,7 @@ function hud() {
 }
 function start(data) {
   g = data;
+  if (g.room != null || ![1, 2, 3].includes(g.ride)) g.ride = 0;
   if (g.room == null && g.z < -1.15) g.z = 0;
   o = g.o;
   world = town();
@@ -733,6 +791,7 @@ function start(data) {
   angle = 0;
   rebuild();
   player.root.scale.setScalar(0.51);
+  animator = motion(world, player);
   renderer.shadowMap.enabled = innerWidth > 950;
   renderer.shadowMap.type = T.PCFShadowMap;
   document.body.className = "playing";
@@ -743,8 +802,9 @@ function start(data) {
     icon(Pause) +
     "</button><button id=phone aria-label=Jurnal>" +
     icon(Smartphone) +
-    "</button></div></header><aside id=stats></aside><button id=miniBtn aria-label='Peta Kenanga (M)'><canvas id=mini width=420 height=260></canvas><span>Peta · M</span></button><button id=gameZoom>Zoom</button><div id=stick><b></b></div><button id=use class=primary></button>";
+    "</button></div></header><aside id=stats></aside><button id=miniBtn aria-label='Peta Kenanga (M)'><canvas id=mini width=420 height=260></canvas><span>Peta · M</span></button><button id=ride></button><button id=gameZoom>Zoom</button><div id=stick><b></b></div><button id=use class=primary></button>";
   initArt();
+  $("#ride").onclick = rides;
   $("#miniBtn").onclick = () => showMap(g, modal);
   $("#gameZoom").onclick = () =>
     (gameZoom = gameZoom === 1 ? 0.78 : gameZoom === 0.78 ? 1.2 : 1);
@@ -800,7 +860,14 @@ canvas.onpointermove = (e) => {
 };
 canvas.onlostpointercapture = () => (drag = null);
 onkeydown = (e) => {
-  if (e.code === "KeyM" && !e.repeat && g && dlg.open && $("#fullmap")) {
+  if (
+    e.code === "KeyM" &&
+    !e.repeat &&
+    g &&
+    dlg.open &&
+    $("#fullmap") &&
+    e.target.tagName !== "INPUT"
+  ) {
     dlg.close();
     return;
   }
@@ -810,6 +877,7 @@ onkeydown = (e) => {
   keys[e.code] = 1;
   if (e.code === "KeyE") interact();
   if (e.code === "KeyP") phone();
+  if (e.code === "KeyV") rides();
   if (e.code === "KeyM") showMap(g, modal);
 };
 onkeyup = (e) => delete keys[e.code];
@@ -833,7 +901,7 @@ function draw(now) {
     renderer.render(studio, cam);
   } else {
     let moving = false;
-    if (speed && !dlg.open && !document.hidden) {
+    if (!animator.busy && speed && !dlg.open && !document.hidden) {
       traffic = ((traffic + dt * 4 + 22) % 44) - 22;
       elapsed += delta * speed;
       if (elapsed >= 1) {
@@ -857,9 +925,15 @@ function draw(now) {
         const startX = g.x,
           startZ = g.z;
         let a = Math.atan2(x, z) + angle,
-          run = keys.ShiftLeft && g.stats.Energy > 10,
-          d = dt * (run ? 6 : 3.5);
+          run = !g.ride && keys.ShiftLeft && g.stats.Energy > 10,
+          d = dt * (g.ride ? [0, 6.5, 9, 12][g.ride] : run ? 6 : 3.5);
 
+        if (g.ride && Math.abs(Math.sin(a)) < 0.08 && g.z >= 2 && g.z <= 18) {
+          const lane = [11, 31].find(
+            (n) => Math.abs(Math.abs(g.x) - n - ((g.z - 2) * 3) / 16) < 1.85,
+          );
+          if (lane) a += Math.sign(g.x) * Math.atan2(3, 16);
+        }
         for (let n = 0; n < 12; n++) {
           move(g, g.x + (Math.sin(a) * d) / 12, g.z);
           move(g, g.x, g.z + (Math.cos(a) * d) / 12);
@@ -877,25 +951,33 @@ function draw(now) {
         walk += traveled * 3;
       }
     }
-    let stride = moving ? Math.sin(walk) * 0.47 : 0;
+    let stride = moving && !g.ride ? Math.sin(walk) * 0.47 : 0;
     player.legs.forEach((l, i) => {
       l.rotation.x = i ? stride : -stride;
       player.arms[i].rotation.x = -l.rotation.x;
     });
+    document.body.classList.toggle("performing", animator.busy);
     const renderZ = g.room == null ? g.z : g.z + 100;
     player.root.position.set(g.x, 0.08 + Math.abs(stride) * 0.11, renderZ);
+    animator.pose(
+      !dlg.open && !document.hidden && speed ? dt : 0,
+      g.ride,
+      walk,
+    );
     world.userData.van.position.x = traffic;
     world.userData.van.visible =
       Math.abs(traffic - g.x) > 2.6 || Math.abs(g.z - 2.95) > 1.3;
     const outside = g.room == null;
     const distance =
-      (outside ? 1.32 : 1) * gameZoom * (gameCam.aspect < 1 ? 9 : 7.5);
+      (animator.busy ? 0.55 : g.ride ? 1.56 : outside ? 1.32 : 1) *
+      (animator.busy ? 1 : gameZoom) *
+      (gameCam.aspect < 1 ? 9 : 7.5);
     gameCam.position.set(
       g.x + Math.sin(angle) * distance,
-      outside ? 9 : 5.45,
+      animator.busy ? 2.45 : g.ride ? 11 : outside ? 9 : 5.45,
       renderZ + Math.cos(angle) * distance,
     );
-    gameCam.lookAt(g.x, outside ? 0.75 : 1.37, renderZ);
+    gameCam.lookAt(g.x, animator.busy ? 1.04 : outside ? 0.75 : 1.37, renderZ);
     for (const node of world.children)
       if (node.userData.interior != null)
         node.visible = node.userData.interior === g.room;
@@ -927,12 +1009,19 @@ function draw(now) {
               (z !== 14 || g.z > 14.4) &&
               Math.hypot(g.x - x, g.z - z) < (z === 14 ? 4.65 : 3.55),
           );
-    if (place !== near || !$("#use").textContent) {
+    if (
+      place !== near ||
+      !$("#use").textContent ||
+      $("#use").dataset.ride !== String(g.ride)
+    ) {
+      $("#use").dataset.ride = String(g.ride);
       near = place;
-      $("#use").textContent = near
-        ? "E · " + (outside && near !== places[3] ? "Masuk " : "") + near[0]
-        : "Dekati meja / pintu";
-      $("#use").disabled = !near;
+      $("#use").textContent = g.ride
+        ? "E · Turun"
+        : near
+          ? "E · " + (outside && near !== places[3] ? "Masuk " : "") + near[0]
+          : "Dekati meja / pintu";
+      $("#use").disabled = !g.ride && !near;
     }
     if (!dlg.open) {
       drawMap($("#mini"), g);

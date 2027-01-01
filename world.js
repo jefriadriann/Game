@@ -1,3 +1,4 @@
+import { driveable } from "./drive.js";
 import { artURL } from "./atlas.js";
 const materials = new Map();
 function surface(name, u, v, tint = "#ffffff") {
@@ -259,6 +260,7 @@ export function move(g, x, z) {
     return;
   }
   if (z < -1.15 || z > 22.8) return;
+  if (g.ride && !driveable(x, z, g.ride)) return;
   if (x >= circuit / 2) x -= circuit;
   else if (x < -circuit / 2) x += circuit;
   if (

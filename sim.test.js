@@ -158,3 +158,34 @@ test("empat simpang menghubungkan kedua jalan", () => {
     }
   }
 });
+import { mount } from "./drive.js";
+test("kendaraan hanya di jalan dan bisa diparkir", () => {
+  for (const id of [1, 2, 3]) {
+    const g = upgrade(newLife());
+    assert.ok(mount(g, id));
+    assert.equal(g.z, 2);
+    move(g, 0, 2);
+    assert.equal(g.x, 0);
+    move(g, 0, 7);
+    assert.equal(g.z, 2);
+    assert.equal(upgrade(structuredClone(g)).ride, id);
+    assert.ok(mount(g, 0));
+    move(g, 0, 7);
+    assert.equal(g.z, 7);
+    assert.ok(!mount(g, id));
+    g.room = 1;
+    g.z = 1;
+    assert.ok(!mount(g, id));
+  }
+});
+test("kendaraan bisa melintasi keempat simpang", () => {
+  for (const id of [1, 2, 3])
+    for (const x of [-31, -11, 11, 31]) {
+      const g = { x, z: 2, ride: id };
+      for (let i = 1; i <= 128; i++) {
+        move(g, x + (Math.sign(x) * 3 * i) / 128, g.z);
+        move(g, g.x, 2 + i / 8);
+        assert.equal(g.z, 2 + i / 8);
+      }
+    }
+});

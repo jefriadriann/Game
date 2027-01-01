@@ -188,53 +188,146 @@ export function drawMap(canvas, g, large = false) {
   ctx.fill();
   ctx.stroke();
 }
+const types = [
+  "Hunian",
+  "Kuliner",
+  "Kuliner",
+  "Rekreasi",
+  "Jasa",
+  "Kuliner",
+  "Belanja",
+  "Jasa",
+  "Belanja",
+  "Belanja",
+  "Kuliner",
+  "Pendidikan",
+  "Pendidikan",
+  "Kuliner",
+  "Belanja",
+  "Kuliner",
+  "Jasa",
+];
 export function showMap(g, modal) {
+  const x = g.room == null ? g.x : places[g.room][1],
+    z = g.room == null ? g.z : places[g.room][2] + 3;
+  const X = (a) => 50 + (100 * a) / circuit,
+    Y = (b) => 31 + 2.625 * (b - 2);
   modal(
     "Peta Kenanga",
-    "<canvas id=fullmap width=980 height=400></canvas><p id=route></p><div id=locations>" +
-      places
-        .map(
-          ([name], i) =>
-            "<button>" +
-            badge(buildings[i]) +
-            (i + 1) +
-            ". " +
-            name +
-            "</button>",
-        )
-        .join("") +
-      "</div>",
+    `<div id=fullmap><div id=directory><input type=search id=search placeholder="Cari lokasi" aria-label="Cari lokasi"><div id=filters>${["Semua", ...new Set(types)].map((n) => "<button>" + n + "</button>").join("")}</div><div id=locations></div></div><div id=viewport><div id=route></div><div id=scrollMap><div id=illustration><svg viewBox="0 0 100 100" preserveAspectRatio=none><polyline id=pathline fill=none stroke="#00b58d" stroke-width="5" vector-effect="non-scaling-stroke"/></svg><b id=you style="left:${X(x)}%;top:${Y(z)}%"></b>${places.map(([name, a, b], i) => '<button data-pin="' + i + '" style="left:' + X(a) + "%;top:" + (b === -3 ? (Math.abs(a / 7) % 2 ? 11 : 23) : b === 7 ? 44 : 62) + '%">' + name + "</button>").join("")}</div></div><div id=maptools><button id=less>−</button><button id=centerMap>Posisi saya</button><button id=more>+</button></div></div></div>`,
   );
-  const c = document.querySelector("#fullmap");
-  c.closest("dialog").scrollTop = 0;
-  function refresh() {
-    drawMap(c, g, true);
-    document.querySelector("#route").textContent =
-      "● Posisi kamu   ·   " +
-      (target < 0
-        ? "Pilih lokasi untuk menandai peta"
-        : places[target][0] +
-          " · " +
-          (places[target][2] === 14
-            ? "Jl. Kenanga"
-            : target === 3
-              ? "Taman Kota"
-              : "Jl. Melati") +
-          " · ketuk lagi untuk hapus");
-    document.querySelectorAll("#locations button").forEach((b, i) => {
-      b.setAttribute("aria-pressed", target === i);
-      b.onclick = () => {
-        target = target === i ? -1 : i;
-        refresh();
-      };
+  const el = (id) => document.getElementById(id),
+    scroll = el("scrollMap"),
+    art = el("illustration");
+  let type = "Semua",
+    zoom = 1;
+  function focus(a, b) {
+    scroll.scrollTo({
+      left: (art.offsetWidth * X(a)) / 100 - scroll.clientWidth / 2,
+      top: (art.offsetHeight * Y(b)) / 100 - scroll.clientHeight / 2,
     });
   }
-  refresh();
-  Promise.allSettled(sheets.map((s) => s.decode())).then(() => {
-    if (c.isConnected) refresh();
-  });
+  function resize(follow = false) {
+    art.style.width =
+      Math.round(Math.max(scroll.clientWidth, 760) * zoom) + "px";
+    if (follow && target >= 0) focus(...places[target].slice(1, 3));
+    else focus(x, z);
+  }
+  function select(i) {
+    target = target === i ? -1 : i;
+    render();
+    resize(true);
+  }
+  function render() {
+    const query = el("search").value.trim().toLowerCase();
+    const list = el("locations");
+    list.replaceChildren();
+    places.forEach(([name, a, b], i) => {
+      const match =
+        (type === "Semua" || types[i] === type) &&
+        name.toLowerCase().includes(query);
+      const pin = art.querySelector('[data-pin="' + i + '"]');
+      pin.hidden = !match;
+      pin.onclick = () => select(i);
+      pin.setAttribute("aria-pressed", target === i);
+      if (!match) return;
+      const btn = document.createElement("button");
+      btn.innerHTML =
+        badge(buildings[i]) +
+        "<div>" +
+        name +
+        "<small>" +
+        types[i] +
+        " · " +
+        (b === 14 ? "Jl. Kenanga" : b === 7 ? "Taman" : "Jl. Melati") +
+        "</small></div>";
+      btn.setAttribute("aria-pressed", target === i);
+      btn.onclick = () => select(i);
+      list.append(btn);
+    });
+    if (!list.children.length) list.textContent = "Lokasi tidak ditemukan";
+    for (const b of el("filters").children) {
+      b.setAttribute("aria-pressed", type === b.textContent);
+      b.onclick = () => {
+        type = b.textContent;
+        render();
+      };
+    }
+    const points = [[x, z]];
+    if (target >= 0) {
+      const [, a, b] = places[target],
+        start = z > 10 ? 18 : 2,
+        end = b === 14 ? 18 : 2;
+      points.push([x, start]);
+      if (start !== end) {
+        const [u, v] = [-31, -11, 11, 31]
+          .map((k) => [k, k + Math.sign(k) * 3])
+          .map((pair) => (start === 18 ? pair.reverse() : pair))
+          .sort(
+            ([p, q], [r, s]) =>
+              Math.abs(p - x) +
+              Math.abs(q - a) -
+              Math.abs(r - x) -
+              Math.abs(s - a),
+          )[0];
+        points.push([u, start], [v, end]);
+      }
+      points.push([a, end], [a, b === 7 ? 6 : b + 3]);
+    }
+    el("pathline").setAttribute(
+      "points",
+      points.map(([a, b]) => X(a) + "," + Y(b)).join(" "),
+    );
+    el("route").textContent =
+      target < 0
+        ? "Pilih lokasi untuk melihat rute"
+        : "Tujuan · " + places[target][0] + "   —   pilih lagi untuk hapus";
+  }
+  el("search").oninput = render;
+  let pan;
+  scroll.onpointerdown = (e) => {
+    if (e.pointerType === "mouse" && e.target.tagName !== "BUTTON") {
+      scroll.setPointerCapture(e.pointerId);
+      pan = [e.clientX, e.clientY, scroll.scrollLeft, scroll.scrollTop];
+    }
+  };
+  scroll.onpointermove = (e) => {
+    if (pan)
+      scroll.scrollTo(pan[2] + pan[0] - e.clientX, pan[3] + pan[1] - e.clientY);
+  };
+  scroll.onlostpointercapture = () => (pan = null);
+  el("centerMap").onclick = () => focus(x, z);
+  el("more").onclick = () => {
+    zoom = Math.min(2, zoom + 0.25);
+    resize(true);
+  };
+  el("less").onclick = () => {
+    zoom = Math.max(1, zoom - 0.25);
+    resize(true);
+  };
+  render();
+  resize(true);
 }
-export const artURL = (name) => files["./art/" + name + ".webp"];
 export function gallery(modal) {
   const labels = [
     "Rumah",
@@ -280,3 +373,4 @@ export function gallery(modal) {
   menu.onchange();
   menu.closest("dialog").scrollTop = 0;
 }
+export const artURL = (name) => files["./art/" + name + ".webp"];
