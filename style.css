@@ -585,3 +585,125 @@ button:focus-visible {
   color: white;
   background: #183f38;
 }
+#miniBtn {
+  position: absolute;
+  top: clamp(82px, 13vh, 130px);
+  right: 4%;
+  width: clamp(154px, 15vw, 224px);
+  border: 4px solid #fff9ee;
+  border-radius: 22px;
+  padding: 0;
+  overflow: hidden;
+  box-shadow: 0 4px 16px #172c3730;
+}
+#mini,
+#fullmap {
+  display: block;
+  width: 100%;
+  height: auto;
+  position: static;
+  border-radius: 14px;
+}
+#miniBtn span {
+  position: absolute;
+  bottom: 4px;
+  right: 5px;
+  background: #184b3d;
+  color: white;
+  font-size: 12px;
+  padding: 4px 9px;
+  border-radius: 14px;
+}
+#gameZoom {
+  top: calc(clamp(82px, 13vh, 130px) + clamp(154px, 15vw, 224px) * 0.62 + 18px);
+}
+.playing dialog:has(#fullmap) {
+  width: min(850px, 96vw);
+  margin: auto;
+  max-height: 94dvh;
+}
+.asset {
+  display: inline-block;
+  width: 44px;
+  height: 44px;
+  background-size: 400% 400%;
+  flex: none;
+}
+.artrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  background: #f1e7cc;
+  border-radius: 18px;
+  margin: 12px 0;
+}
+.artrow i {
+  width: 76px;
+  height: 76px;
+}
+#locations {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 6px;
+}
+#locations button {
+  font-size: 14px;
+  justify-content: flex-start;
+  padding: 4px;
+  gap: 5px;
+}
+#locations button[aria-pressed="true"] {
+  background: #ffcd60;
+}
+#route {
+  color: #174c63;
+}
+@media (max-width: 650px), (max-height: 540px) {
+  #miniBtn {
+    width: 122px;
+    top: 122px;
+  }
+  #gameZoom {
+    top: 210px;
+    font-size: 12px;
+  }
+  #locations {
+    grid-template-columns: 1fr 1fr;
+  }
+  #locations button {
+    font-size: 12px;
+  }
+  .asset {
+    width: 30px;
+    height: 30px;
+  }
+}
+@media (max-height: 540px) {
+  #miniBtn {
+    top: 68px;
+    width: 116px;
+  }
+  #gameZoom {
+    top: 151px;
+    min-height: 32px;
+    padding: 5px 12px;
+  }
+}
+#sheet {
+  display: block;
+  width: 100%;
+  max-height: 65vh;
+  object-fit: contain;
+  margin-top: 14px;
+}
+.playing dialog:has(#sheet) {
+  width: min(670px, 95vw);
+  margin: auto;
+  max-height: 94dvh;
+}
+#miniBtn span {
+  bottom: 2px;
+  right: 3px;
+  font-size: 10px;
+  padding: 2px 5px;
+}

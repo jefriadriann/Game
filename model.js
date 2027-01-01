@@ -10,7 +10,7 @@ export function group(p, x = 0, y = 0, z = 0) {
   return g;
 }
 function mesh(p, geo, c, x, y, z) {
-  if (!mats.has(c))
+  if (!c.isMaterial && !mats.has(c))
     mats.set(c, new T.MeshStandardMaterial({ color: c, roughness: 0.85 }));
   const m = new T.Mesh(geo, c.isMaterial ? c : mats.get(c));
   m.position.set(x, y, z);

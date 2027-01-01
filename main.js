@@ -1,3 +1,4 @@
+import { gallery, artwork, initArt, drawMap, showMap } from "./atlas.js";
 import { upgrade, open, agenda, due, stamp, activities } from "./sim.js";
 import { interiors } from "./world.js";
 import "./style.css";
@@ -489,7 +490,7 @@ function phone() {
       stamp(target) +
       " · " +
       (target - g.time) +
-      " mnt · Rp0</button><button id=manual>Simpan</button><p>Menunggu mengurangi kebutuhan. Tidur dulu di rumah untuk memulihkan energi.</p><p>" +
+      " mnt · Rp0</button><button id=manual>Simpan</button><button id=gallery>Galeri Kenanga</button><p>Menunggu mengurangi kebutuhan. Tidur dulu di rumah untuk memulihkan energi.</p><p>" +
       (g.pass ? "Lulus " + g.major : "Belajar di rumah atau warung") +
       " · Relasi Bu Sari " +
       g.sari +
@@ -531,6 +532,7 @@ function phone() {
         )
         .join(""),
   );
+  $("#gallery").onclick = () => gallery(modal);
   $("#manual").onclick = () =>
     save(g)
       .then(() => ($("#manual").textContent = "Tersimpan"))
@@ -613,7 +615,8 @@ function plan(at) {
   ];
   modal(
     title,
-    "<p>" +
+    (pending ? "" : artwork(at)) +
+      "<p>" +
       schedule() +
       "</p><p>Latihan " +
       g.study +
@@ -740,7 +743,9 @@ function start(data) {
     icon(Pause) +
     "</button><button id=phone aria-label=Jurnal>" +
     icon(Smartphone) +
-    "</button></div></header><aside id=stats></aside><button id=gameZoom>Zoom</button><div id=stick><b></b></div><button id=use class=primary></button>";
+    "</button></div></header><aside id=stats></aside><button id=miniBtn aria-label='Peta Kenanga (M)'><canvas id=mini width=420 height=260></canvas><span>Peta · M</span></button><button id=gameZoom>Zoom</button><div id=stick><b></b></div><button id=use class=primary></button>";
+  initArt();
+  $("#miniBtn").onclick = () => showMap(g, modal);
   $("#gameZoom").onclick = () =>
     (gameZoom = gameZoom === 1 ? 0.78 : gameZoom === 0.78 ? 1.2 : 1);
   $("#use").onclick = interact;
@@ -795,12 +800,17 @@ canvas.onpointermove = (e) => {
 };
 canvas.onlostpointercapture = () => (drag = null);
 onkeydown = (e) => {
+  if (e.code === "KeyM" && !e.repeat && g && dlg.open && $("#fullmap")) {
+    dlg.close();
+    return;
+  }
   if (!g || dlg.open || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.code.startsWith("Arrow")) e.preventDefault();
   if (e.repeat) return;
   keys[e.code] = 1;
   if (e.code === "KeyE") interact();
   if (e.code === "KeyP") phone();
+  if (e.code === "KeyM") showMap(g, modal);
 };
 onkeyup = (e) => delete keys[e.code];
 onblur = () => (keys = {});
@@ -924,7 +934,10 @@ function draw(now) {
         : "Dekati meja / pintu";
       $("#use").disabled = !near;
     }
-    if (!dlg.open) renderer.render(world, gameCam);
+    if (!dlg.open) {
+      drawMap($("#mini"), g);
+      renderer.render(world, gameCam);
+    }
   }
   requestAnimationFrame(draw);
 }

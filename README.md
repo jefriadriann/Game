@@ -14,3 +14,7 @@ Gerak dengan W ↑, A ←, S ↓, D →. Tahan Shift kiri untuk berlari.
 ## Verifikasi
 
 Jalankan npm test untuk simulasi termasuk fixture pesanan RW. Setelah build, jalankan python -m http.server 4173 --directory dist dan python smoke.py di terminal lain dengan Playwright dan Chromium terpasang. Tes menggunakan profil terpisah. Simpanan IndexedDB terikat origin dan browser. Gunakan satu tab per slot.
+
+## Peta dan aset
+
+Tekan M atau ketuk minimap untuk melihat 17 lokasi. Pilih lokasi untuk menandainya, lalu ketuk lagi untuk menghapus. Panah oranye menunjukkan arah tujuan di luar minimap. P membuka jurnal dan Galeri Kenanga. Folder art menyimpan 24 WebP dari deployment Kenanga sebelumnya, termasuk 12 lembar ilustrasi, delapan tekstur dan empat ilustrasi utama.

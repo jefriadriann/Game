@@ -1,3 +1,20 @@
+import { artURL } from "./atlas.js";
+const materials = new Map();
+function surface(name, u, v, tint = "#ffffff") {
+  const key = [name, u, v, tint].join();
+  if (!materials.has(key)) {
+    const map = new T.TextureLoader().load(artURL(name));
+    map.colorSpace = T.SRGBColorSpace;
+    map.wrapS = map.wrapT = T.RepeatWrapping;
+    map.repeat.set(u, v);
+    map.anisotropy = 4;
+    materials.set(
+      key,
+      new T.MeshStandardMaterial({ map, color: tint, roughness: 0.94 }),
+    );
+  }
+  return materials.get(key);
+}
 import * as T from "three";
 import { box, ball, group, avatar } from "./model.js";
 import { places, circuit } from "./sim.js";
@@ -64,10 +81,11 @@ export function town() {
   sun.position.multiplyScalar(2);
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.normalBias = 0.025;
-  box(p, "#9bc965", 0, -0.18, 0, 200, 0.3, 130);
-  box(p, "#706f7c", 0, -0.047, 2, 200, 0.1, 4.4);
+  box(p, surface("rumput_tanah", 50, 32), 0, -0.18, 0, 200, 0.3, 130);
+  box(p, surface("aspal_gang", 45, 1), 0, -0.047, 2, 200, 0.1, 4.4);
   for (let x = -90; x < 91; x += 3) box(p, white, x, 0.01, 2, 1.5, 0.014, 0.09);
-  for (let z of [-1, 5]) box(p, "#e3c7aa", 0, -0.06, z, 200, 0.22, 1.77);
+  for (let z of [-1, 5])
+    box(p, surface("paving_bata", 70, 1), 0, -0.06, z, 200, 0.22, 1.77);
   for (let x = -90; x <= 90; x += 2)
     for (let z of [-0.28, 4.28])
       box(p, x % 4 ? white : glass, x, 0.07, z, 2, 0.14, 0.21);
@@ -106,15 +124,23 @@ export function town() {
         }
       }
     }
-    box(a, c, 0, 1.9, 0, 6.34, 3.8, 5.8);
+    box(a, surface("plester_krem", 2, 1, c), 0, 1.9, 0, 6.34, 3.8, 5.8);
     for (let j of [-1, 1]) {
       box(a, white, j * 1.97, 1.55, 2.92, 1.65, 1.85, 0.14);
       box(a, glass, j * 1.97, 1.55, 3, 1.45, 1.66, 0.06);
       box(a, white, j * 1.97, 1.55, 3.06, 0.07, 1.68, 0.06);
       box(a, wood, j * 2.68, 0.324, 3.44, 0.56, 0.62, 0.59, 0.08);
       ball(a, "#569748", j * 2.68, 0.84, 3.44, 0.435, 0.49, 0.445);
-      box(a, "#ba5234", 0, 4.32, j * 1.61, 6.97, 0.28, 3.93).rotation.x =
-        j * 0.39;
+      box(
+        a,
+        surface("genteng_terakota", 3, 2),
+        0,
+        4.32,
+        j * 1.61,
+        6.97,
+        0.28,
+        3.93,
+      ).rotation.x = j * 0.39;
       for (let k = -7; k <= 7; k++)
         box(
           a,
@@ -264,12 +290,28 @@ export function interiors(scene) {
     const room = group(scene, x, 0, 100);
     room.userData.interior = id;
     room.visible = false;
-    box(room, "#daac79", 0, 0, 0, 9, 0.12, 7);
+    box(
+      room,
+      surface(id === 0 || id === 2 ? "kayu_jati" : "keramik_teras", 3, 2),
+      0,
+      0,
+      0,
+      9,
+      0.12,
+      7,
+    );
     for (let i = -4; i <= 4; i++)
       box(room, "#be8658", i, 0.064, 0, 0.018, 0.008, 7);
     box(
       room,
-      ["#f6dfb3", "#d8edd1", "#e5c6af", "#f3dac1", "#bacfdf"][id % 5],
+      id === 2 || id === 4 || id === 15
+        ? surface("bata_merah", 3, 1)
+        : surface(
+            "plester_krem",
+            3,
+            1,
+            ["#f6dfb3", "#d8edd1", "#e5c6af", "#f3dac1", "#bacfdf"][id % 5],
+          ),
       0,
       1.6,
       -3.5,
@@ -291,7 +333,7 @@ export function interiors(scene) {
       -3.35,
     );
     box(room, "#ffca50", 0, 0.08, 2.8, 2.5, 0.04, 1);
-    box(room, wood, 0, 0.45, -1, 4, 0.85, 1.2);
+    box(room, surface("kayu_jati", 2, 1), 0, 0.45, -1, 4, 0.85, 1.2);
     box(room, x === 40 ? "#609897" : white, 0, 0.94, -1, 4.1, 0.18, 1.3, 0.06);
     if (x === 40) box(room, white, -1.3, 1.12, -1, 0.7, 0.25, 1, 0.1);
     else furnish(room, name);
@@ -385,7 +427,7 @@ function furnish(room, name) {
   }
 }
 function crossroads(p) {
-  const asphalt = "#706f7c";
+  const asphalt = surface("aspal_gang", 40, 1);
   box(p, "#e3c7aa", 0, -0.09, 18, 180, 0.24, 7.6);
   box(p, asphalt, 0, 0.04, 18, 180, 0.06, 4.6);
   for (let i = -80; i <= 80; i += 3)
@@ -395,7 +437,7 @@ function crossroads(p) {
     const lane = group(p, x + shift / 2, 0, 10);
     lane.rotation.y = Math.atan2(shift, 16);
     box(lane, "#e3c7aa", 0, 0.04, 0, 6.1, 0.08, 12);
-    box(lane, asphalt, 0, 0.09, 0, 4.25, 0.016, 14.8);
+    box(lane, surface("aspal_gang", 1, 4), 0, 0.09, 0, 4.25, 0.016, 14.8);
     for (let j = -5; j <= 5; j += 2.5)
       box(lane, white, 0, 0.104, j, 0.1, 0.012, 1.25);
     for (let j = -2; j <= 2; j++)
