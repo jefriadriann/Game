@@ -512,8 +512,8 @@ function phone() {
             "</div>",
         )
         .join("") +
-      "<h3>Jl. Melati · Depok</h3><div class=map><div class=road>Rumah <span>Warung</span> Kopi Sore</div><b style=left:" +
-      (mapX + 10) * 5 +
+      "<h3>Jl. Melati · Depok</h3><div class=map><div class=road>Cuci · Roti · Rumah · Sari · Kopi · Servis · Bakso</div><b style=left:" +
+      ((mapX + 24) / 48) * 100 +
       "%;top:" +
       (mapZ + 4) * 7 +
       "%>●</b>Taman</div><button id=exit>Simpan & keluar</button><h3>Riwayat</h3>" +
@@ -722,6 +722,7 @@ function hud() {
 }
 function start(data) {
   g = data;
+  if (g.room == null && g.z < -1.15) g.z = 0;
   o = g.o;
   world = town();
   interiors(world);
@@ -842,17 +843,21 @@ function draw(now) {
           (keys.KeyS || keys.ArrowDown || 0) -
           (keys.KeyW || keys.ArrowUp || 0);
       if (Math.hypot(x, z) > 0.1) {
-        moving = true;
+        const startX = g.x,
+          startZ = g.z;
         let a = Math.atan2(x, z) + angle,
           run = keys.ShiftLeft && g.stats.Energy > 10,
           d = dt * (run ? 6 : 3.5);
-        if (run) g.stats.Energy -= dt;
+
         for (let n = 0; n < 12; n++) {
           move(g, g.x + (Math.sin(a) * d) / 12, g.z);
           move(g, g.x, g.z + (Math.cos(a) * d) / 12);
         }
         player.root.rotation.y = a;
-        walk += d * 3;
+        const traveled = Math.hypot(g.x - startX, g.z - startZ);
+        moving = traveled > 0.0001;
+        if (run) g.stats.Energy = Math.max(0, g.stats.Energy - traveled / 6);
+        walk += traveled * 3;
       }
     }
     let stride = moving ? Math.sin(walk) * 0.47 : 0;
@@ -864,15 +869,19 @@ function draw(now) {
     world.userData.van.position.x = traffic;
     world.userData.van.visible =
       Math.abs(traffic - g.x) > 2.6 || Math.abs(g.z - 2.95) > 1.3;
-    const distance = gameZoom * (gameCam.aspect < 1 ? 9 : 7.5);
+    const outside = g.room == null;
+    const distance =
+      (outside ? 1.32 : 1) * gameZoom * (gameCam.aspect < 1 ? 9 : 7.5);
     gameCam.position.set(
       g.x + Math.sin(angle) * distance,
-      5.45,
+      outside ? 9 : 5.45,
       g.z + Math.cos(angle) * distance,
     );
-    gameCam.lookAt(g.x, 1.37, g.z);
+    gameCam.lookAt(g.x, outside ? 0.75 : 1.37, g.z);
     for (const node of world.children)
-      if (node.userData.facade)
+      if (node.userData.interior != null)
+        node.visible = node.userData.interior === g.room;
+      else if (node.userData.facade)
         node.visible =
           gameCam.position.z > -2.75 || Math.abs(node.position.x - g.x) > 7.6;
     const place =

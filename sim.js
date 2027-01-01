@@ -39,6 +39,18 @@ export const places = [
       ["Meet neighbors", 30, 0],
     ],
   ],
+  ["Bengkel", 14, -3, [["Bantu servis motor", 150, -70000, 0, -16]]],
+  [
+    "Bakso Mas",
+    21,
+    -3,
+    [
+      ["Bakso urat", 25, 18000, 60],
+      ["Es jeruk", 10, 7000, 0, 0, 50],
+    ],
+  ],
+  ["Toko Roti", -14, -3, [["Roti kelapa", 10, 8000, 30]]],
+  ["Laundry", -21, -3, [["Setrika baju", 120, -50000, 0, -10]]],
 ];
 export function fresh(o) {
   return {

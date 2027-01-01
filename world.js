@@ -134,7 +134,13 @@ export function town() {
       box(a, f, j * 0.48, 2.96, 3.54, 0.48, 0.11, 1.49).rotation.x = 0.26;
       box(a, f, j * 0.48, 2.69, 4.24, 0.48, 0.31, 0.1, 0.048);
     }
-    sign(a, places[i + 1]?.[0] || "TOKO", 0, 3.69, 3.63);
+    sign(
+      a,
+      places.find(([, x, z]) => x === i * 7 && z === -3)?.[0] || "Tutup",
+      0,
+      3.69,
+      3.63,
+    );
     tree(p, i * 7 + 3.56, -2.91);
     for (let z of [-16, 20])
       box(
@@ -169,7 +175,7 @@ export function town() {
       0.33;
     box(bike, glass, 0.44, 1.137, 0, 0.093, 0.08, 0.788);
     ball(bike, white, 0.555, 1.081, 0, 0.152);
-    let pole = group(p, i * 10.86, 0, -0.83);
+    let pole = group(p, i * 10.86, 0, -1.7);
     box(pole, glass, 0, 2.49, 0, 0.124, 5, 0.124);
     box(pole, glass, 0, 5, 0.52, 0.144, 0.145, 1.232);
     box(pole, white, 0, 4.94, 1, 0.44, 0.182, 0.63);
@@ -199,6 +205,13 @@ export function town() {
       box(van, "#43abb6", i * 0.755, 1.236, 0.73 * j, 0.118, 0.636, 0.051);
     }
   }
+  for (const side of [-1, 1]) {
+    const x = side * 24.6;
+    for (let i = 0; i < 12; i++)
+      box(p, i % 2 ? white : "#dd6139", x, 0.53, i - 1.7, 0.32, 0.45, 1);
+    for (const z of [-1, 3, 8]) box(p, wood, x, 0.42, z, 0.32, 0.84, 0.3);
+    sign(p, "Ujung jalan", x, 1.5, -1);
+  }
   p.userData.sari = npc.root;
   p.userData.van = van;
   return p;
@@ -217,9 +230,13 @@ export function move(g, x, z) {
     }
     return;
   }
-  if (Math.abs(x) > 10 || z < -2.18 || z > 8.8) return;
+  if (Math.abs(x) > 24 || (z < -1.15 && z < g.z) || z > 8.8) return;
   if (Math.abs(z - 5.17) < 0.81 && Math.abs(Math.abs(x) - 7) < 1.43) return;
-  if (z < -1.19 && Math.abs(x - Math.round(x / 7) * 7) > 1.85) return;
+  if (
+    Math.hypot(Math.abs(x) - 15, z - 6) < 0.6 ||
+    Math.hypot(Math.abs(x) - 20, z - 6) < 0.6
+  )
+    return;
   if (
     (z > 6.11 && z < 8.06 && Math.abs(Math.abs(x) - 4) < 2.04) ||
     Math.hypot(z - 8, x) < 0.65
@@ -232,6 +249,7 @@ export function move(g, x, z) {
 export function interiors(scene) {
   for (const x of [40, 80]) {
     const room = group(scene, x, 0, 0);
+    room.userData.interior = x === 40 ? 0 : 1;
     box(room, "#daac79", 0, 0, 0, 9, 0.12, 7);
     for (let i = -4; i <= 4; i++)
       box(room, "#be8658", i, 0.064, 0, 0.018, 0.008, 7);

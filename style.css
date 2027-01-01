@@ -565,3 +565,6 @@ button:focus-visible {
   transform: translate(-50%, -50%);
   text-shadow: 0 0 3px white;
 }
+.road {
+  font-size: clamp(10px, 3vw, 14px);
+}

@@ -108,3 +108,20 @@ test("migrasi slot lama dan penolakan agenda rusak", () => {
   assert.equal(g.ledger.length, 1);
   assert.throws(() => upgrade({ ...g, exam: 10 }));
 });
+test("trotoar dari Kopi Sore sampai kedua ujung jalan", () => {
+  const g = { x: 7, z: 0 };
+  for (const target of [21, -21, 24, -24]) {
+    const step = Math.sign(target - g.x) * 0.125;
+    while (g.x !== target) {
+      const x = g.x + step;
+      move(g, x, 0);
+      assert.equal(g.x, x);
+    }
+    assert.ok(
+      places.some(([, x, z]) => x === target && z === -3) ||
+        Math.abs(target) === 24,
+    );
+  }
+  move(g, -24.1, 0);
+  assert.equal(g.x, -24);
+});
