@@ -1,3 +1,5 @@
+import { upgrade, open, agenda, due, stamp, activities } from "./sim.js";
+import { interiors } from "./world.js";
 import "./style.css";
 import * as T from "three";
 import {
@@ -331,9 +333,9 @@ function modal(title, body) {
 }
 function creator() {
   main.innerHTML =
-    "<header><strong><i>✿</i> Dayfolk</strong><div class=row>" +
+    "<header><strong><i>✿</i> Kenanga</strong><div class=row>" +
     (stored
-      ? "<button id=resume>Continue " + icon(Play, 16) + "</button>"
+      ? "<button id=resume>Lanjutkan " + icon(Play, 16) + "</button>"
       : "") +
     '<button id=audio aria-label="Sound">' +
     icon(Volume2) +
@@ -418,12 +420,37 @@ function creator() {
     };
     $("#reset").onclick = () => location.reload();
   };
-  if (stored) $("#resume").onclick = () => start(stored);
+  if (broken.length) notice("Slot rusak tetap disimpan. Gunakan slot baru.");
+  if (stored)
+    $("#resume").onclick = () => {
+      modal(
+        "Lanjutkan",
+        saves
+          .map(
+            (life, i) =>
+              "<button class=action>Slot " +
+              (i + 1) +
+              " · " +
+              stamp(life.time) +
+              " · " +
+              money(life.cash) +
+              "</button>",
+          )
+          .join(""),
+      );
+      dlg.querySelectorAll(".action").forEach(
+        (b, i) =>
+          (b.onclick = () => {
+            dlg.close();
+            start(saves[i]);
+          }),
+      );
+    };
   $("#next").onclick = () => {
     modal(
       "Your story · 02 / 02",
       '<p>Depok · 1 July 2026 · Age 17<br>Baru lulus SMA. Tinggal di rumah keluarga dengan Rp1.000.000.</p><form><label>Name<input maxlength=20 required pattern=".*\\S.*" value="Raka"></label><label>Birthday<input type=date required min="2008-07-02" max="2009-07-01" value="2009-03-17"></label><label>First goal<select><option>Explore</option><option>Find work</option><option>Get fit</option></select></label><button class=primary>' +
-        (stored ? "Replace save & start" : "Start life") +
+        (stored ? "Mulai di slot baru" : "Mulai hidup") +
         icon(ArrowRight) +
         "</button></form>",
     );
@@ -434,7 +461,13 @@ function creator() {
       o.birth = f[1].value;
       o.path = f[2].value;
       dlg.close();
-      start(fresh(o));
+      start({
+        ...upgrade(fresh(o)),
+        slot: crypto.randomUUID(),
+        room: 0,
+        x: 40,
+        z: 2.65,
+      });
     };
   };
 }
@@ -443,9 +476,24 @@ function persist() {
   if (g) save(g).catch(() => notice("Save failed • check browser storage"));
 }
 function phone() {
+  const morning = Math.floor(g.time / 1440) * 1440 + 420;
+  const target = agenda(g) || (morning > g.time ? morning : morning + 1440);
+  const mapX = g.room == null ? g.x : places[g.room][1],
+    mapZ = g.room == null ? g.z : -1;
+
   modal(
-    "Daybook",
+    "Jurnal",
     "<p id=profile></p><p>" +
+      schedule() +
+      "</p><button id=skip>Maju ke " +
+      stamp(target) +
+      " · " +
+      (target - g.time) +
+      " mnt · Rp0</button><button id=manual>Simpan</button><p>Menunggu mengurangi kebutuhan. Tidur dulu di rumah untuk memulihkan energi.</p><p>" +
+      (g.pass ? "Lulus " + g.major : "Belajar di rumah atau warung") +
+      " · Relasi Bu Sari " +
+      g.sari +
+      "</p><p>" +
       {
         Explore: "Kenalan sama tetangga di Taman.",
         "Find work": "Coba shift barista di Kopi Sore.",
@@ -464,23 +512,38 @@ function phone() {
             "</div>",
         )
         .join("") +
-      "<h3>Jl. Kenanga · Depok</h3><p>← Rumah · Warung Sari · Kopi Sore →<br>Taman di seberang warung.</p><button id=exit>Save & exit</button><h3>Recent activity</h3>" +
+      "<h3>Jl. Melati · Depok</h3><div class=map><div class=road>Rumah <span>Warung</span> Kopi Sore</div><b style=left:" +
+      (mapX + 10) * 5 +
+      "%;top:" +
+      (mapZ + 4) * 7 +
+      "%>●</b>Taman</div><button id=exit>Simpan & keluar</button><h3>Riwayat</h3>" +
       g.ledger
         .slice(0, 10)
         .map(
           ([t, n, c]) =>
-            "<p>Day " +
+            "<p>Hari " +
             (1 + Math.floor(t / 1440)) +
             " · " +
-            n +
+            String(n).replaceAll("<", "&lt;") +
             " " +
             (c ? money(c) : "") +
             "</p>",
         )
         .join(""),
   );
+  $("#manual").onclick = () =>
+    save(g)
+      .then(() => ($("#manual").textContent = "Tersimpan"))
+      .catch(() => notice("Gagal menyimpan"));
+  $("#skip").onclick = () => {
+    tick(g, target - g.time);
+    persist();
+    hud();
+    dlg.close();
+    if (due(g)) plan(null);
+  };
   $("#profile").textContent =
-    o.name + " · " + age(g) + " yrs · " + g.friends + " conversations";
+    o.name + " · " + age(g) + " tahun · " + g.friends + " percakapan";
   $("#exit").onclick = async () => {
     try {
       await save(g);
@@ -490,42 +553,147 @@ function phone() {
     }
   };
 }
-function interact() {
-  if (!near || dlg.open) return;
-  modal(
-    near[0],
-    near[3]
-      .map(
-        ([n, t, c]) =>
-          "<button class=action>" +
-          n +
-          "<span>" +
-          t +
-          " min · " +
-          (c === 0 ? "Free" : (c < 0 ? "+" : "−") + money(Math.abs(c))) +
-          "</span></button>",
-      )
-      .join("") + "<p id=result></p>",
+let gameZoom = 1;
+const exitDoor = ["Keluar"],
+  saves = [],
+  broken = [];
+function travel(room) {
+  const old = g.room;
+  g.room = room;
+  g.x = room == null ? places[old][1] : room ? 80 : 40;
+  g.z = room == null ? 0 : 2.35;
+  angle = 0;
+  near = null;
+  persist();
+  hud();
+  notice(
+    room == null
+      ? "Jl. Melati · Warung di tengah"
+      : "Dekati meja · keluar lewat karpet kuning",
   );
-  document.querySelectorAll(".action").forEach(
+}
+function schedule() {
+  return (
+    [
+      ["Ujian " + g.major, g.exam],
+      ["Shift Rp60.000", g.shift],
+      ["Pesanan RW", g.deadline],
+    ]
+      .filter((r) => r[1])
+      .map(([n, t]) => n + " · " + stamp(t))
+      .join("<br>") || "Belum ada agenda"
+  );
+}
+function plan(at) {
+  const pending = due(g);
+  const rows = activities(g, at);
+  const title = pending
+    ? g.deadline === g.time
+      ? "Tenggat RW"
+      : g.shift === g.exam
+        ? "Jadwal bentrok"
+        : g.exam === g.time
+          ? "Ujian " + g.major
+          : "Shift Bu Sari"
+    : at === 1
+      ? "Rencana Hidup"
+      : places[at][0];
+  const menu = pending ? [] : places[at][3];
+  const options = [
+    ...rows,
+    ...menu.map((a) => ({
+      label: a[0],
+      m: a[1],
+      c: a[2],
+      run: () =>
+        at === 1 && (g.time % 1440) + a[1] > 1260
+          ? "Tutup pukul 21.00"
+          : act(g, a),
+    })),
+  ];
+  modal(
+    title,
+    "<p>" +
+      schedule() +
+      "</p><p>Latihan " +
+      g.study +
+      " · Relasi " +
+      g.sari +
+      " · Layanan " +
+      g.skill +
+      " · Energi " +
+      Math.round(g.stats.Energy) +
+      "</p>" +
+      (at === 1 && !pending
+        ? "<p>Bu Sari · " +
+          (g.memory ||
+            "“Mau bantu besok pagi? Kalau sudah akrab, kita bisa tukar jam.”") +
+          "</p><p>" +
+          (g.shop
+            ? "Warung Kenanga · Stok " +
+              g.stock +
+              "/30 · Modal Rp300.000 · Laba sendiri Rp150.000 atau bagi hasil Rp90.000"
+            : "Resep perlu 1 shift dan 2 relasi. Modal usaha Rp200.000.") +
+          "</p>"
+        : "") +
+      "<p id=result role=status></p>" +
+      options
+        .map(
+          ({ label, m, c }) =>
+            "<button class=action>" +
+            label +
+            "<span>" +
+            m +
+            " mnt " +
+            (c ? money(-c) : "") +
+            "</span></button>",
+        )
+        .join(""),
+  );
+  $("#close").hidden = pending;
+  dlg.oncancel = (e) => {
+    if (due(g)) e.preventDefault();
+  };
+  dlg.scrollTop = 0;
+  dlg.querySelectorAll(".action").forEach(
     (b, i) =>
       (b.onclick = () => {
-        const a = near[3][i],
-          err = act(g, a);
+        const err = options[i].run();
         if (err) {
           $("#result").textContent = err;
+          $("#result").scrollIntoView();
           return;
         }
-        dlg.close();
-        notice(a[0] + " ✓  +" + a[1] + " min");
         persist();
         hud();
+        if (due(g)) plan(null);
+        else {
+          dlg.close();
+          notice(g.ledger[0][1]);
+        }
       }),
   );
 }
+function interact() {
+  if (!near || dlg.open) return;
+  if (near === exitDoor) return travel(null);
+  const i = places.indexOf(near);
+  if (i === 1 && !open(g))
+    return notice("Buka 07.00–21.00 · P untuk maju waktu");
+  if (i < 2 && g.room == null) return travel(i);
+  plan(i);
+}
 function hud() {
+  $("#loc").textContent = g.room == null ? "Jl. Melati" : places[g.room][0];
+  world.userData.sari.visible = open(g);
+  world.userData.sari.position.set(
+    g.time % 1440 < 720 ? 79.3 : 80.7,
+    0.08,
+    -2.48,
+  );
+
   const date = new Date(Date.UTC(2026, 6, 1) + g.time * 60000);
-  $("#date").textContent = date.toLocaleString("en-GB", {
+  $("#date").textContent = date.toLocaleString("id-ID", {
     timeZone: "UTC",
     weekday: "short",
     day: "numeric",
@@ -538,7 +706,7 @@ function hud() {
     .map(
       (k) =>
         "<div>" +
-        (k === "Hunger" ? "Fullness" : k) +
+        { Hunger: "Kenyang", Energy: "Energi", Water: "Air" }[k] +
         ' <meter value="' +
         g.stats[k] +
         '" max=100 low=25 high=65 optimum=90></meter></div>',
@@ -556,20 +724,23 @@ function start(data) {
   g = data;
   o = g.o;
   world = town();
+  interiors(world);
   angle = 0;
   rebuild();
   player.root.scale.setScalar(0.51);
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = innerWidth > 950;
   renderer.shadowMap.type = T.PCFShadowMap;
   document.body.className = "playing";
   main.innerHTML =
     '<header><div class="pill row">' +
     icon(MapPin, 17) +
-    " Depok <span id=date></span></div><div class=row><div class=pill id=cash></div><button id=speed>1×</button><button id=pause aria-label=Pause>" +
+    " <span id=loc></span><span id=date></span></div><div class=row><div class=pill id=cash></div><button id=speed>1×</button><button id=pause aria-label=Pause>" +
     icon(Pause) +
-    "</button><button id=phone aria-label=Daybook>" +
+    "</button><button id=phone aria-label=Jurnal>" +
     icon(Smartphone) +
-    "</button></div></header><aside id=stats></aside><div id=stick><b></b></div><button id=use class=primary></button>";
+    "</button></div></header><aside id=stats></aside><button id=gameZoom>Zoom</button><div id=stick><b></b></div><button id=use class=primary></button>";
+  $("#gameZoom").onclick = () =>
+    (gameZoom = gameZoom === 1 ? 0.78 : gameZoom === 0.78 ? 1.2 : 1);
   $("#use").onclick = interact;
   $("#phone").onclick = phone;
   $("#speed").onclick = (e) => {
@@ -607,7 +778,8 @@ function start(data) {
   hud();
   persist();
   setInterval(persist, 5000);
-  notice("WASD / joystick · Drag camera · E to interact");
+  if (due(g)) plan(null);
+  notice("E untuk keluar · jalan ke kanan menuju warung");
 }
 canvas.onpointerdown = (e) => {
   drag = e.clientX;
@@ -653,10 +825,20 @@ function draw(now) {
       if (elapsed >= 1) {
         tick(g, Math.floor(elapsed));
         elapsed %= 1;
+        if (due(g)) {
+          persist();
+          plan(null);
+        }
         hud();
       }
-      let x = joy[0] + (keys.KeyD || 0) - (keys.KeyA || 0),
-        z = joy[1] + (keys.KeyS || 0) - (keys.KeyW || 0);
+      let x =
+          joy[0] +
+          (keys.KeyD || keys.ArrowRight || 0) -
+          (keys.KeyA || keys.ArrowLeft || 0),
+        z =
+          joy[1] +
+          (keys.KeyS || keys.ArrowDown || 0) -
+          (keys.KeyW || keys.ArrowUp || 0);
       if (Math.hypot(x, z) > 0.1) {
         moving = true;
         let a = Math.atan2(x, z) + angle,
@@ -680,7 +862,7 @@ function draw(now) {
     world.userData.van.position.x = traffic;
     world.userData.van.visible =
       Math.abs(traffic - g.x) > 2.6 || Math.abs(g.z - 2.95) > 1.3;
-    const distance = gameCam.aspect < 1 ? 9 : 7.5;
+    const distance = gameZoom * (gameCam.aspect < 1 ? 9 : 7.5);
     gameCam.position.set(
       g.x + Math.sin(angle) * distance,
       5.45,
@@ -691,20 +873,36 @@ function draw(now) {
       if (node.userData.facade)
         node.visible =
           gameCam.position.z > -2.75 || Math.abs(node.position.x - g.x) > 7.6;
-    const place = places.find(
-      ([, x, z]) => Math.hypot(g.x - x, g.z - z) < 3.55,
-    );
+    const place =
+      g.room != null
+        ? Math.abs(g.x - (g.room ? 80 : 40)) < 1.8
+          ? g.z > 2
+            ? exitDoor
+            : g.z < 1.65
+              ? places[g.room]
+              : null
+          : null
+        : places.find(([, x, z]) => Math.hypot(g.x - x, g.z - z) < 3.55);
     if (place !== near || !$("#use").textContent) {
       near = place;
-      $("#use").textContent = near ? "E · " + near[0] : "Walk closer";
+      $("#use").textContent = near ? "E · " + near[0] : "Dekati meja / pintu";
       $("#use").disabled = !near;
     }
-    renderer.render(world, gameCam);
+    if (!dlg.open) renderer.render(world, gameCam);
   }
   requestAnimationFrame(draw);
 }
 openSave()
-  .then((data) => (stored = data))
+  .then((data) => {
+    for (const life of data) {
+      try {
+        saves.push(upgrade(life));
+      } catch {
+        broken.push(life);
+      }
+    }
+    stored = saves.length;
+  })
   .catch(() => notice("Storage unavailable"))
   .finally(() => {
     creator();

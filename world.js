@@ -199,10 +199,24 @@ export function town() {
       box(van, "#43abb6", i * 0.755, 1.236, 0.73 * j, 0.118, 0.636, 0.051);
     }
   }
+  p.userData.sari = npc.root;
   p.userData.van = van;
   return p;
 }
 export function move(g, x, z) {
+  if (g.room != null) {
+    const dx = Math.abs(x - (g.room ? 80 : 40));
+    if (
+      dx < 4.05 &&
+      Math.abs(z) < 3.05 &&
+      !(dx < 2.45 && z < 0.05 && z > -2.05) &&
+      !(g.room && dx < 1.5 && z <= -2.05)
+    ) {
+      g.x = x;
+      g.z = z;
+    }
+    return;
+  }
   if (Math.abs(x) > 10 || z < -2.18 || z > 8.8) return;
   if (Math.abs(z - 5.17) < 0.81 && Math.abs(Math.abs(x) - 7) < 1.43) return;
   if (z < -1.19 && Math.abs(x - Math.round(x / 7) * 7) > 1.85) return;
@@ -213,4 +227,28 @@ export function move(g, x, z) {
     return;
   g.x = x;
   g.z = z;
+}
+
+export function interiors(scene) {
+  for (const x of [40, 80]) {
+    const room = group(scene, x, 0, 0);
+    box(room, "#daac79", 0, 0, 0, 9, 0.12, 7);
+    for (let i = -4; i <= 4; i++)
+      box(room, "#be8658", i, 0.064, 0, 0.018, 0.008, 7);
+    box(room, "#f6dfb3", 0, 1.6, -3.5, 9, 3.2, 0.15);
+    for (const side of [-1, 1]) {
+      box(room, "#46745c", 4.45 * side, 0.65, 0, 0.1, 1.3, 7);
+      box(room, wood, side * 3, 0.36, 3.45, 3, 0.72, 0.1);
+      box(room, "#77afb2", side * 3, 2, -3.38, 1.8, 1.4, 0.08);
+      box(room, white, side * 3, 2, -3.3, 0.08, 1.4, 0.08);
+    }
+    sign(room, x === 40 ? "Rumah Raka" : "Bu Sari", 0, 2.45, -3.35);
+    box(room, "#ffca50", 0, 0.08, 2.8, 2.5, 0.04, 1);
+    box(room, wood, 0, 0.45, -1, 4, 0.85, 1.2);
+    box(room, x === 40 ? "#609897" : white, 0, 0.94, -1, 4.1, 0.18, 1.3, 0.06);
+    if (x === 40) box(room, white, -1.3, 1.12, -1, 0.7, 0.25, 1, 0.1);
+    else
+      for (let i = -1; i <= 1; i++)
+        ball(room, "#dc7431", i, 1.1, -1, 0.32, 0.14, 0.32);
+  }
 }

@@ -1,7 +1,7 @@
-# M0 • Dayfolk
+# Kenanga
 
-main.js manages DOM, input and rendering. world.js contains the street and movement constraints. model.js builds the shared avatar. sim.js owns the activity catalog, clock, stats and economy. save.js handles IndexedDB. No server, accounts or offline progression.
+main.js mengelola kontrol dan panel. world.js memuat satu blok dan dua interior dengan koordinat terpisah. model.js menyediakan karakter. sim.js mengatur transaksi, jadwal dan kebutuhan. save.js memakai database dayfolk/lives, migrasi dari versi 1 dan slot baru per karakter. Data rusak yang gagal validasi dilewati tanpa dihapus. Belum ada pemulihan manual atau penguncian lintas tab.
 
-One second at 1× advances one game minute. Activity durations resolve immediately. Nasi ayam costs Rp15,000 for 55 fullness over 25 minutes. Barista work earns Rp95,000 per four-hour shift, once per game day, within 07–21. A free family breakfast is available once daily before 11. Family housing has no rent.
+Satu detik pada 1× sama dengan satu menit. Agenda menghentikan jam. Ujian dan shift terjadwal dimainkan dari lokasi saat itu. Jeda menghentikan waktu pasif. Tindakan yang dipilih tetap memakai durasi. Warung buka 07.00–21.00. Transport masih dekoratif.
 
-Next milestone M1: backup slots, import/export and concurrent tab protection, then family budgeting, named preorder businesses and university admissions. Starting goals are suggestions only. Buildings use proximity menus without walkable interiors. Traffic is decorative. Social interactions count conversations only. No university, intercity routes, cloud sync or long-term careers yet. Test performance and controls on physical phones.
+Seleksi kampus belum berlanjut ke semester, beasiswa atau kelulusan. Pekerjaan dan gap year masih berupa aktivitas singkat. Pesanan RW memakai meja Bu Sari dan dompet pemain. Belum ada bangunan usaha terpisah, menu dinamis, staf, pembukuan terpisah atau cabang. Belum ada pengukuran retensi atau uji perangkat fisik.

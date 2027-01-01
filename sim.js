@@ -78,10 +78,11 @@ function limit(s) {
 export function tick(g, minutes) {
   let s = g.stats;
   for (let j = 0; j < minutes; j++) {
+    if (due(g)) break;
     g.time++;
     s.Hunger -= 0.061;
-    s.Water -= 0.079;
-    s.Energy -= 0.059;
+    s.Water -= 0.048;
+    s.Energy -= 0.035;
     s.Hygiene -= 0.038;
     s.Social -= 0.022;
     if (Math.min(s.Hunger, s.Water, s.Energy) < 15) {
@@ -93,6 +94,7 @@ export function tick(g, minutes) {
   }
 }
 export function act(g, [name, m, c, f = 0, e = 0, w = 0, h = 0]) {
+  if (g.time + m > agenda(g)) return "Ada agenda lebih dulu. Buka jurnal.";
   let s = g.stats,
     day = Math.floor(g.time / 1440),
     hour = (g.time % 1440) / 60;
@@ -131,4 +133,244 @@ export function act(g, [name, m, c, f = 0, e = 0, w = 0, h = 0]) {
   limit(s);
   g.ledger.unshift([g.time, name, -c]);
   g.ledger.length = Math.min(80, g.ledger.length);
+}
+
+export function upgrade(g) {
+  if (
+    ![1, 2].includes(g?.version) ||
+    !g.o ||
+    typeof g.o.birth !== "string" ||
+    !Array.isArray(g.ledger) ||
+    g.ledger.some(
+      (row) =>
+        !Array.isArray(row) ||
+        typeof row[1] !== "string" ||
+        !Number.isFinite(row[2]),
+    ) ||
+    (g.version === 2 &&
+      (![null, 0, 1].includes(g.room) ||
+        ![g.study, g.skill, g.stock, g.sari].every(Number.isFinite) ||
+        [g.exam, g.shift, g.deadline].some(
+          (t) => t != null && (!Number.isInteger(t) || t < g.time),
+        ))) ||
+    !g.done ||
+    ![
+      g.x,
+      g.z,
+      g.cash,
+      g.time,
+      ...Object.keys(fresh({}).stats).map((k) => g.stats?.[k]),
+    ].every(Number.isFinite)
+  )
+    throw Error("Save rusak");
+  if (g.version === 1)
+    Object.assign(g, {
+      version: 2,
+      sari: 0,
+      study: 0,
+      skill: 0,
+      stock: 0,
+      room: null,
+    });
+  return g;
+}
+export const day = (g) => Math.floor(g.time / 1440);
+export const open = (g) => g.time % 1440 >= 420 && g.time % 1440 < 1260;
+export const agenda = (g) =>
+  [g.exam, g.shift, g.deadline].filter(Boolean).sort((a, b) => a - b)[0];
+export const due = (g) => agenda(g) <= g.time;
+export const stamp = (t) =>
+  "Hari " +
+  (1 + Math.floor(t / 1440)) +
+  " · " +
+  String(Math.floor((t % 1440) / 60)).padStart(2, "0") +
+  ":" +
+  String(t % 60).padStart(2, "0");
+export function activities(g, at) {
+  const rows = [];
+  function add(label, m, c, apply, energy = 0) {
+    rows.push({
+      label,
+      m,
+      c,
+      run() {
+        if (c > g.cash) return "Uang belum cukup.";
+        if (energy > g.stats.Energy) return "Istirahat dulu di rumah.";
+        if (!due(g) && g.time + m > agenda(g))
+          return "Agenda lebih dulu. Buka jurnal untuk maju.";
+        if (at === 1 && m && (g.time % 1440) + m > 1260)
+          return "Warung tutup pukul 21.00.";
+        const note = apply() || label;
+        tick(g, m);
+        g.cash -= c;
+        g.stats.Energy -= energy;
+        limit(g.stats);
+        g.ledger.unshift([g.time, note, -c]);
+        g.ledger.length = Math.min(100, g.ledger.length);
+      },
+    });
+  }
+  if (due(g)) {
+    if (g.deadline === g.time) {
+      add("Pesanan lewat tenggat", 0, 0, () => {
+        delete g.deadline;
+        g.sari--;
+        return "Pesanan RW batal. Stok tersisa bisa dipakai lagi.";
+      });
+    } else if (g.exam === g.shift) {
+      add("Batalkan shift · ikut ujian", 0, 0, () => {
+        delete g.shift;
+        g.sari--;
+        return (g.memory = "Kamu batal jaga. Bu Sari minta kabar lebih awal.");
+      });
+      if (g.sari >= 2)
+        add("Tukar shift ke 13.00", 0, 0, () => {
+          g.shift += 300;
+          return (g.memory = "Bu Sari menggantikanmu sampai siang.");
+        });
+      add("Tetap kerja · lewatkan ujian", 0, 0, () => {
+        delete g.exam;
+        return (g.memory = "Kamu menepati janji. Daftar ujian lagi di warung.");
+      });
+    } else if (g.exam === g.time) {
+      for (const answer of [75000, 90000])
+        add(
+          "Margin 15 kotak @Rp5.000 = Rp" + answer.toLocaleString("id-ID"),
+          90,
+          0,
+          () => {
+            delete g.exam;
+            g.pass =
+              answer === 75000 && g.study >= (g.major === "Teknik" ? 2 : 1);
+            return g.pass
+              ? "Lulus seleksi " + g.major + "!"
+              : "Belum lulus. Belajar lagi dan daftar ulang gratis.";
+          },
+        );
+    } else {
+      for (const fast of [false, true]) {
+        const pay = fast ? 40000 + Math.min(2, g.skill) * 10000 : 60000;
+        add(
+          fast
+            ? "Ringkas shift sesuai pengalaman"
+            : g.skill
+              ? "Layani antrean sarapan"
+              : "Siapkan meja dan layani pembeli",
+          120,
+          -pay,
+          () => {
+            delete g.shift;
+            g.skill++;
+            g.sari++;
+            return (g.memory =
+              "Bu Sari ingat bantuanmu. Keahlian layanan naik.");
+          },
+          15,
+        );
+        if (!g.skill) break;
+      }
+      add("Izin tidak masuk", 0, 0, () => {
+        delete g.shift;
+        g.sari--;
+        return (g.memory = "Bu Sari harus mencari pengganti.");
+      });
+    }
+    return rows;
+  }
+  if (at === 0 || at === 1) {
+    add(
+      "Belajar soal margin",
+      60,
+      0,
+      () => {
+        g.study++;
+        return "Margin total = jumlah × laba per kotak. Latihan ke-" + g.study;
+      },
+      5,
+    );
+    if (!g.pass && !g.exam)
+      for (const major of ["Bisnis", "Teknik"])
+        add(
+          "Daftar " + major + " · " + (major === "Teknik" ? 2 : 1) + " latihan",
+          0,
+          0,
+          () => {
+            g.major = major;
+            g.exam = (day(g) + 1) * 1440 + 480;
+            return "Ujian " + major + " besok pukul 08.00.";
+          },
+        );
+    if (!g.gap)
+      add("Gap year · kursus desain", 90, 30000, () => {
+        g.gap = true;
+        return "Portofolio siap. Cari proyek di Kopi Sore.";
+      });
+  }
+  if (at === 2 && g.gap && g.project !== day(g))
+    add(
+      "Desain poster kopi",
+      90,
+      -80000,
+      () => {
+        g.project = day(g);
+      },
+      10,
+    );
+  if (at === 1) {
+    if (!g.shift)
+      add("Ambil shift besok 08.00 · Rp60.000", 0, 0, () => {
+        g.shift = (day(g) + 1) * 1440 + 480;
+      });
+    if (g.chat !== day(g))
+      add("Ngobrol dengan Bu Sari", 15, 0, () => {
+        g.chat = day(g);
+        g.sari++;
+        return "Bu Sari cerita soal arisan RW. Relasi naik.";
+      });
+    if (g.skill && g.sari >= 2 && !g.recipe)
+      add("Pelajari resep nasi kotak", 45, 0, () => {
+        g.recipe = true;
+      });
+    if (g.recipe && !g.shop)
+      add("Buka Warung Kenanga", 60, 200000, () => {
+        g.shop = true;
+      });
+    if (g.shop && !g.deadline && g.order !== day(g)) {
+      for (const accept of [true, false])
+        add(
+          accept ? "Terima 30 kotak · besok 18.00" : "Tolak pesanan RW",
+          0,
+          0,
+          () => {
+            g.order = day(g);
+            if (accept) g.deadline = (day(g) + 1) * 1440 + 1080;
+          },
+        );
+    }
+    if (g.deadline) {
+      if (g.stock < 30)
+        add(
+          "Belanja " + (30 - g.stock) + " porsi",
+          45,
+          10000 * (30 - g.stock),
+          () => {
+            g.stock = 30;
+          },
+        );
+      else
+        for (const help of [false, true])
+          add(
+            help ? "Kirim bersama Bu Sari" : "Masak dan kirim sendiri",
+            help ? 60 : 150,
+            help ? -390000 : -450000,
+            () => {
+              g.stock -= 30;
+              delete g.deadline;
+              if (help) g.sari++;
+            },
+            help ? 5 : 20,
+          );
+    }
+  }
+  return rows;
 }

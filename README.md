@@ -1,14 +1,14 @@
-# Dayfolk
+# Kenanga
 
-A browser life sim set on one street in Depok. Requires WebGL 2. Built with vanilla JS, Three.js and Vite. Use Node 24, npm ci, npm run dev. Run npm run build for a self-contained dist/index.html. For Vercel use Vite, output dist, no backend or environment variables required by the game.
+Life sim 3D berbasis Dayfolk, Three.js, Vite dan WebGL 2. Gunakan Node 24, npm ci, npm run dev. Untuk Vercel gunakan npm run build dan direktori dist. Semua aset masuk ke index.html.
 
-## Play
-Pick a look, drag to turn, choose Next, then enter a name and birthday. Use WASD, Shift to run, drag to orbit, E to interact or P for Daybook. On phones use landscape, left joystick and right action button. Walk east from home to eat at Warung Sari or work at Kopi Sore. Head south for the park. Click the speed or pause buttons to control time.
+## Coba dua pilihan hidup
 
-A single IndexedDB record (dayfolk / lives / home, schema 1) stores character options, position, integer minutes since July 1 2026 UTC, rupiah, needs, daily action flags and up to 80 ledger entries. Autosaves every 5 seconds and on activities or page hide. Save & exit from Daybook before closing. Storage is per browser and origin. Use one tab. File URL storage varies across browsers. Starting a replacement life overwrites the record.
+1. Buat karakter. Di karpet kuning tekan E atau tombol Keluar. Berjalan ke kanan dengan D, panah atau joystick sampai muncul Warung Sari. Masuk dan dekati meja. Seret kamera untuk berputar.
+2. Ambil shift, belajar sekali, lalu daftar Bisnis. Tekan P atau ikon ponsel dan maju ke agenda. Untuk Teknik perlu dua latihan.
+3. Pilih kerja untuk menerima Rp60.000 atau batalkan shift dan jawab soal ujian. Relasi 2 memungkinkan tukar jam. Cek jurnal, simpan dan keluar. Pilih Lanjutkan untuk membuka slot yang sama.
+4. Untuk pesanan RW, selesaikan shift dan ngobrol sampai relasi 2, pelajari resep, lalu buka usaha melalui meja Bu Sari. Terima pesanan, belanja 30 porsi dan pilih cara kirim. Pulihkan energi di rumah jika perlu.
 
-## QA
-Run npm test. For browser checks build first, serve dist on port 4173 (python -m http.server 4173 --directory dist), then python smoke.py with Playwright installed and a Chromium executable at /usr/bin/chromium or CHROME. Tests use isolated profiles.
+## Verifikasi
 
-## Credits
-Original procedural models and generated rooftop background. Outfit by The Outfit Project Authors, Lucide icons, Three.js. See THIRD_PARTY.txt. Prices and the street layout are fictional.
+Jalankan npm test untuk simulasi termasuk fixture pesanan RW. Setelah build, jalankan python -m http.server 4173 --directory dist dan python smoke.py di terminal lain dengan Playwright dan Chromium terpasang. Tes menggunakan profil terpisah. Simpanan IndexedDB terikat origin dan browser. Gunakan satu tab per slot.

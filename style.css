@@ -499,3 +499,69 @@ meter {
     font-size: 26px;
   }
 }
+.playing dialog {
+  margin: auto 2vw auto auto;
+  background: #fff9eb;
+  color: #163d33;
+}
+.playing dialog::backdrop {
+  backdrop-filter: none;
+  background: #152f2926;
+}
+.playing .primary,
+#skip {
+  background: #ffca50;
+  color: #17372f;
+}
+.action {
+  text-align: left;
+  gap: 8px;
+}
+.action span {
+  flex-shrink: 0;
+}
+#gameZoom {
+  position: absolute;
+  right: 4%;
+  top: 24%;
+}
+#close[hidden] {
+  display: none;
+}
+button:focus-visible {
+  outline: 3px solid #158268;
+}
+@media (max-width: 760px) {
+  .playing dialog {
+    margin: auto auto 0;
+    max-height: 70dvh;
+    padding-bottom: calc(20px + env(safe-area-inset-bottom));
+  }
+  #use {
+    max-width: 49%;
+    font-size: 14px;
+  }
+  #gameZoom {
+    top: 32%;
+  }
+}
+.map {
+  position: relative;
+  background: #c2dec9;
+  border-radius: 14px;
+  text-align: center;
+  padding: 6px;
+  height: 122px;
+  color: #174035;
+}
+.road {
+  display: flex;
+  justify-content: space-around;
+  margin-bottom: 63px;
+}
+.map b {
+  position: absolute;
+  color: #d45326;
+  transform: translate(-50%, -50%);
+  text-shadow: 0 0 3px white;
+}

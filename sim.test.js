@@ -43,3 +43,68 @@ test("movement stops at buildings, benches and bikes", () => {
   move(g, 0, 0);
   assert.equal(g.x, 0);
 });
+import { upgrade, activities, agenda, due } from "./sim.js";
+const play = (g, name, at = 1) => {
+  const a = activities(g, due(g) ? null : at).find((a) =>
+    a.label.startsWith(name),
+  );
+  assert.ok(a, name);
+  assert.equal(a.run(), undefined);
+};
+for (const choice of ["Tetap", "Batalkan", "Tukar"])
+  test("Konflik " + choice, () => {
+    let g = upgrade(newLife());
+    g.sari = 2;
+    for (const n of ["Ambil", "Belajar", "Daftar Bisnis"]) play(g, n);
+    tick(g, 3000);
+    assert.equal(g.time, 1920);
+    g = upgrade(structuredClone(g));
+    play(g, choice);
+    if (choice !== "Tetap") {
+      play(g, "Margin");
+      assert.ok(g.pass);
+    }
+    if (choice !== "Batalkan") {
+      tick(g, 500);
+      play(g, "Siapkan");
+    }
+    tick(g, 200);
+    assert.equal(g.cash, choice === "Batalkan" ? 1000000 : 1060000);
+    assert.equal(agenda(g), undefined);
+  });
+for (const route of ["Kirim", "Masak", "Tolak"])
+  test("RW " + route, () => {
+    let g = upgrade(newLife());
+    Object.assign(g, { skill: 1, sari: 2 });
+    for (const n of ["Pelajari", "Buka"]) play(g, n);
+    if (route === "Tolak") play(g, route);
+    else {
+      play(g, "Terima");
+      play(g, "Belanja");
+      g = upgrade(structuredClone(g));
+      play(g, route);
+    }
+    assert.equal(g.stock, 0);
+    assert.equal(g.deadline, undefined);
+    assert.equal(
+      g.cash,
+      { Kirim: 890000, Masak: 950000, Tolak: 800000 }[route],
+    );
+  });
+test("energi rendah dan batas meja", () => {
+  const g = upgrade(newLife());
+  g.stats.Energy = 0;
+  assert.ok(activities(g, 0)[0].run());
+  Object.assign(g, { room: 0, x: 40, z: 1 });
+  move(g, 40, -1);
+  assert.equal(g.z, 1);
+});
+test("migrasi slot lama dan penolakan agenda rusak", () => {
+  const legacy = newLife();
+  act(legacy, places[1][3][0]);
+  const g = upgrade(legacy);
+  assert.equal(g.version, 2);
+  assert.equal(g.cash, 985000);
+  assert.equal(g.ledger.length, 1);
+  assert.throws(() => upgrade({ ...g, exam: 10 }));
+});
