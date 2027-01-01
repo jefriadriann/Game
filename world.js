@@ -1,6 +1,6 @@
 import * as T from "three";
 import { box, ball, group, avatar } from "./model.js";
-import { places } from "./sim.js";
+import { places, circuit } from "./sim.js";
 export function lights(scene) {
   scene.add(new T.HemisphereLight(0xfffaff, 0xffddcd, 1.94));
   const sun = new T.DirectionalLight(0xfff1da, 2.17);
@@ -64,19 +64,20 @@ export function town() {
   sun.position.multiplyScalar(2);
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.normalBias = 0.025;
-  box(p, "#9bc965", 0, -0.18, 0, 130, 0.3, 130);
-  box(p, "#706f7c", 0, -0.047, 2, 100, 0.1, 4.4);
-  for (let x = -39; x < 40; x += 3) box(p, white, x, 0.01, 2, 1.5, 0.014, 0.09);
-  for (let z of [-1, 5]) box(p, "#e3c7aa", 0, -0.06, z, 80, 0.22, 1.77);
-  for (let x = -30; x <= 30; x += 2)
+  box(p, "#9bc965", 0, -0.18, 0, 200, 0.3, 130);
+  box(p, "#706f7c", 0, -0.047, 2, 200, 0.1, 4.4);
+  for (let x = -90; x < 91; x += 3) box(p, white, x, 0.01, 2, 1.5, 0.014, 0.09);
+  for (let z of [-1, 5]) box(p, "#e3c7aa", 0, -0.06, z, 200, 0.22, 1.77);
+  for (let x = -90; x <= 90; x += 2)
     for (let z of [-0.28, 4.28])
       box(p, x % 4 ? white : glass, x, 0.07, z, 2, 0.14, 0.21);
   for (let i = 0; i < 7; i++)
     box(p, white, 0, 0.021, 0.4 + i * 0.53, 2, 0.02, 0.29);
-  for (let i = -4; i <= 4; i++) {
+  for (let i = -6; i <= 6; i++) {
     let a = group(p, i * 7, 0, -5.94),
       c = ["#6abda7", "#ffbf52", "#e97254"][Math.abs(i + 1) % 3];
     a.userData.facade = true;
+    a.userData.origin = i * 7;
     if (i === -1) {
       for (let k = -5; k < 6; k++)
         if (Math.abs(k) > 1)
@@ -141,7 +142,7 @@ export function town() {
       3.69,
       3.63,
     );
-    tree(p, i * 7 + 3.56, -2.91);
+    tree(a, 3.56, 3.03);
     for (let z of [-16, 20])
       box(
         p,
@@ -154,7 +155,7 @@ export function town() {
         6,
       );
     tree(p, i * 4, 11 + Math.cos(i));
-    if (Math.abs(i) > 2) tree(p, i * 5, 6);
+    if (Math.abs(i) > 2 && Math.abs(i) <= 4) tree(p, i * 5, 6);
   }
   sign(p, "Taman", 0, 1.6, 8);
   box(p, wood, 0, 0.8, 7.9, 0.18, 1.6, 0.2);
@@ -205,12 +206,12 @@ export function town() {
       box(van, "#43abb6", i * 0.755, 1.236, 0.73 * j, 0.118, 0.636, 0.051);
     }
   }
-  for (const side of [-1, 1]) {
-    const x = side * 24.6;
-    for (let i = 0; i < 12; i++)
-      box(p, i % 2 ? white : "#dd6139", x, 0.53, i - 1.7, 0.32, 0.45, 1);
-    for (const z of [-1, 3, 8]) box(p, wood, x, 0.42, z, 0.32, 0.84, 0.3);
-    sign(p, "Ujung jalan", x, 1.5, -1);
+  for (const [x, label] of [
+    [-24.5, "← Pasar"],
+    [24.5, "Kampus →"],
+  ]) {
+    box(p, wood, x, 1, -1.9, 0.12, 2, 0.12);
+    sign(p, label, x, 1.42, -1.45);
   }
   p.userData.sari = npc.root;
   p.userData.van = van;
@@ -230,7 +231,9 @@ export function move(g, x, z) {
     }
     return;
   }
-  if (Math.abs(x) > 24 || (z < -1.15 && z < g.z) || z > 8.8) return;
+  if (z < -1.15 || z > 8.8) return;
+  if (x >= circuit / 2) x -= circuit;
+  else if (x < -circuit / 2) x += circuit;
   if (Math.abs(z - 5.17) < 0.81 && Math.abs(Math.abs(x) - 7) < 1.43) return;
   if (
     Math.hypot(Math.abs(x) - 15, z - 6) < 0.6 ||
@@ -248,7 +251,7 @@ export function move(g, x, z) {
 
 export function interiors(scene) {
   for (const x of [40, 80]) {
-    const room = group(scene, x, 0, 0);
+    const room = group(scene, x, 0, 100);
     room.userData.interior = x === 40 ? 0 : 1;
     box(room, "#daac79", 0, 0, 0, 9, 0.12, 7);
     for (let i = -4; i <= 4; i++)

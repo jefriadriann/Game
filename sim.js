@@ -51,7 +51,41 @@ export const places = [
   ],
   ["Toko Roti", -14, -3, [["Roti kelapa", 10, 8000, 30]]],
   ["Laundry", -21, -3, [["Setrika baju", 120, -50000, 0, -10]]],
+  [
+    "Pasar",
+    -28,
+    -3,
+    [
+      ["Bantu bongkar sayur", 90, -45000, 0, -10],
+      ["Bubur ayam", 15, 10000, 42],
+    ],
+  ],
+  ["Kios Buah", -35, -3, [["Jus jambu", 10, 9000, 12, 0, 45]]],
+  [
+    "Pujasera",
+    -42,
+    -3,
+    [
+      ["Soto Betawi", 25, 22000, 65],
+      ["Cuci piring", 90, -40000, 0, -8],
+    ],
+  ],
+  ["Kampus", 28, -3, [["Bantu acara kampus", 120, -55000, 0, -9]]],
+  ["Pustaka", 35, -3, [["Jaga perpustakaan", 150, -60000, 0, -8]]],
+  [
+    "Kantin",
+    42,
+    -3,
+    [
+      ["Nasi uduk", 20, 13000, 50],
+      ["Teh tawar", 5, 3000, 0, 0, 35],
+    ],
+  ],
 ];
+export const circuit = 91;
+export function district(x) {
+  return x < -24.5 ? "Pasar Pagi" : x > 24.5 ? "Area Kampus" : "Jl. Melati";
+}
 export function fresh(o) {
   return {
     version: 1,
@@ -289,7 +323,7 @@ export function activities(g, at) {
     }
     return rows;
   }
-  if (at === 0 || at === 1) {
+  if (at === 0 || at === 1 || ["Kampus", "Pustaka"].includes(places[at]?.[0])) {
     add(
       "Belajar soal margin",
       60,

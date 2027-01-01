@@ -123,5 +123,18 @@ test("trotoar dari Kopi Sore sampai kedua ujung jalan", () => {
     );
   }
   move(g, -24.1, 0);
-  assert.equal(g.x, -24);
+  assert.equal(g.x, -24.1);
+});
+
+test("dua putaran dari palang Laundry ke dua arah", () => {
+  for (const d of [-1, 1]) {
+    const g = { x: -24, z: 2 };
+    const seen = new Set();
+    for (let i = 0; i < 91 * 8 * 2; i++) {
+      move(g, g.x + d / 8, g.z);
+      seen.add(g.x);
+    }
+    assert.equal(g.x, -24);
+    for (const [, x] of places) assert.ok(seen.has(x));
+  }
 });

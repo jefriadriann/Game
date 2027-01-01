@@ -31,7 +31,7 @@ import {
 } from "lucide";
 import { avatar, skin, dyes, colors, box } from "./model.js";
 import { lights, town, move } from "./world.js";
-import { fresh, tick, act, places, age } from "./sim.js";
+import { fresh, tick, act, places, age, circuit, district } from "./sim.js";
 import { openSave, save } from "./save.js";
 const $ = (s) => document.querySelector(s),
   main = $("main"),
@@ -512,8 +512,8 @@ function phone() {
             "</div>",
         )
         .join("") +
-      "<h3>Jl. Melati · Depok</h3><div class=map><div class=road>Cuci · Roti · Rumah · Sari · Kopi · Servis · Bakso</div><b style=left:" +
-      ((mapX + 24) / 48) * 100 +
+      "<h3>Rute melingkar · Depok</h3><div class=map><div class=road>Pasar ↔ Laundry ↔ Melati ↔ Bakso ↔ Kampus</div><b style=left:" +
+      ((mapX + circuit / 2) / circuit) * 100 +
       "%;top:" +
       (mapZ + 4) * 7 +
       "%>●</b>Taman</div><button id=exit>Simpan & keluar</button><h3>Riwayat</h3>" +
@@ -684,12 +684,12 @@ function interact() {
   plan(i);
 }
 function hud() {
-  $("#loc").textContent = g.room == null ? "Jl. Melati" : places[g.room][0];
-  world.userData.sari.visible = open(g);
+  $("#loc").textContent = g.room == null ? district(g.x) : places[g.room][0];
+  world.userData.sari.visible = open(g) && g.room === 1;
   world.userData.sari.position.set(
     g.time % 1440 < 720 ? 79.3 : 80.7,
     0.08,
-    -2.48,
+    97.52,
   );
 
   const date = new Date(Date.UTC(2026, 6, 1) + g.time * 60000);
@@ -854,7 +854,13 @@ function draw(now) {
           move(g, g.x, g.z + (Math.cos(a) * d) / 12);
         }
         player.root.rotation.y = a;
-        const traveled = Math.hypot(g.x - startX, g.z - startZ);
+        const dx = Math.abs(g.x - startX);
+        const traveled = Math.hypot(Math.min(dx, circuit - dx), g.z - startZ);
+        if (g.room == null && district(startX) !== district(g.x)) {
+          hud();
+          persist();
+          notice(district(g.x));
+        }
         moving = traveled > 0.0001;
         if (run) g.stats.Energy = Math.max(0, g.stats.Energy - traveled / 6);
         walk += traveled * 3;
@@ -865,7 +871,8 @@ function draw(now) {
       l.rotation.x = i ? stride : -stride;
       player.arms[i].rotation.x = -l.rotation.x;
     });
-    player.root.position.set(g.x, 0.08 + Math.abs(stride) * 0.11, g.z);
+    const renderZ = g.room == null ? g.z : g.z + 100;
+    player.root.position.set(g.x, 0.08 + Math.abs(stride) * 0.11, renderZ);
     world.userData.van.position.x = traffic;
     world.userData.van.visible =
       Math.abs(traffic - g.x) > 2.6 || Math.abs(g.z - 2.95) > 1.3;
@@ -875,15 +882,21 @@ function draw(now) {
     gameCam.position.set(
       g.x + Math.sin(angle) * distance,
       outside ? 9 : 5.45,
-      g.z + Math.cos(angle) * distance,
+      renderZ + Math.cos(angle) * distance,
     );
-    gameCam.lookAt(g.x, outside ? 0.75 : 1.37, g.z);
+    gameCam.lookAt(g.x, outside ? 0.75 : 1.37, renderZ);
     for (const node of world.children)
       if (node.userData.interior != null)
         node.visible = node.userData.interior === g.room;
-      else if (node.userData.facade)
+      else if (node.userData.facade) {
+        const origin = node.userData.origin;
+        node.position.x =
+          origin + circuit * Math.round((g.x - origin) / circuit);
         node.visible =
-          gameCam.position.z > -2.75 || Math.abs(node.position.x - g.x) > 7.6;
+          outside &&
+          Math.abs(node.position.x - g.x) < 30 &&
+          (gameCam.position.z > -2.75 || Math.abs(node.position.x - g.x) > 7.6);
+      }
     const place =
       g.room != null
         ? Math.abs(g.x - (g.room ? 80 : 40)) < 1.8
