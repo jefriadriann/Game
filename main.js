@@ -720,6 +720,7 @@ function plan(at) {
           dlg.close();
           if (options[i].m > 0) {
             animator.play(options[i].label);
+            document.body.classList.add("performing");
             angle = 0;
           }
           notice(g.ledger[0][1]);
@@ -956,7 +957,6 @@ function draw(now) {
       l.rotation.x = i ? stride : -stride;
       player.arms[i].rotation.x = -l.rotation.x;
     });
-    document.body.classList.toggle("performing", animator.busy);
     const renderZ = g.room == null ? g.z : g.z + 100;
     player.root.position.set(g.x, 0.08 + Math.abs(stride) * 0.11, renderZ);
     animator.pose(
@@ -964,6 +964,7 @@ function draw(now) {
       g.ride,
       walk,
     );
+    document.body.classList.toggle("performing", animator.busy);
     world.userData.van.position.x = traffic;
     world.userData.van.visible =
       Math.abs(traffic - g.x) > 2.6 || Math.abs(g.z - 2.95) > 1.3;
